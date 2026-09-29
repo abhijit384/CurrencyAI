@@ -1,0 +1,6 @@
+tensorflow>=2.20,<2.23
+opencv-python-headless>=4.11,<5
+numpy>=1.26,<3
+Pillow>=11,<13
+scikit-learn>=1.6,<2
+matplotlib>=3.10,<4

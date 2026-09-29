@@ -1,0 +1,6 @@
+import { randomUUID } from 'node:crypto';
+import { db } from '../config/database.js';
+export const historyRepository = {
+  list(userId: string) { return db.prepare('SELECT id, created_at as createdAt, denomination, confidence_level as confidenceLevel, status, prediction_mode as predictionMode FROM history WHERE user_id = ? ORDER BY created_at DESC LIMIT 100').all(userId); },
+  create(userId: string, record: { denomination: string | null; confidenceLevel: string | null; status: string; predictionMode: string; mlResult?: unknown; ocrResult?: unknown; geminiResult?: unknown; imageQuality?: unknown; visualAssistance?: string | null; modelVersion?: string | null; }) { const id = randomUUID(); db.prepare(`INSERT INTO history (id,user_id,created_at,denomination,confidence_level,ml_result,ocr_result,gemini_result,image_quality,status,visual_assistance,model_version,prediction_mode) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(id, userId, new Date().toISOString(), record.denomination, record.confidenceLevel, JSON.stringify(record.mlResult ?? null), JSON.stringify(record.ocrResult ?? null), JSON.stringify(record.geminiResult ?? null), JSON.stringify(record.imageQuality ?? null), record.status, record.visualAssistance ?? null, record.modelVersion ?? null, record.predictionMode); return id; },
+};

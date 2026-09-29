@@ -1,0 +1,3 @@
+import { Tabs } from 'expo-router';
+import { colors } from '@/theme';
+export default function TabsLayout() { return <Tabs screenOptions={{ headerStyle: { backgroundColor: colors.background }, headerTintColor: colors.text, tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border, height: 68 }, tabBarActiveTintColor: colors.emerald, tabBarInactiveTintColor: colors.textMuted }}><Tabs.Screen name="home" options={{ title: 'Home' }} /><Tabs.Screen name="history" options={{ title: 'History' }} /><Tabs.Screen name="settings" options={{ title: 'Settings' }} /><Tabs.Screen name="profile" options={{ title: 'Profile' }} /></Tabs>; }

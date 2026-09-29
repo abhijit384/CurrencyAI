@@ -1,0 +1,9 @@
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { StyleSheet, Text, TextInput } from 'react-native';
+import { DepthButton, GlassPanel, Screen } from '@/components/ui';
+import { useAuth } from '@/contexts/AuthContext';
+import { useSettings } from '@/contexts/SettingsContext';
+import { colors, spacing } from '@/theme';
+export default function Login() { const { login } = useAuth(); const { t } = useSettings(); const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [error, setError] = useState(''); const [busy, setBusy] = useState(false); const submit = async () => { setBusy(true); setError(''); try { await login(email.trim(), password); router.replace('/(tabs)/home'); } catch (e) { setError(e instanceof Error ? e.message : 'Unable to sign in.'); } finally { setBusy(false); } }; return <Screen><GlassPanel style={styles.form}><Text style={styles.title}>{t('signIn')}</Text><TextInput accessibilityLabel={t('email')} autoCapitalize="none" keyboardType="email-address" placeholder={t('email')} placeholderTextColor={colors.textMuted} style={styles.input} value={email} onChangeText={setEmail} /><TextInput accessibilityLabel={t('password')} secureTextEntry placeholder={t('password')} placeholderTextColor={colors.textMuted} style={styles.input} value={password} onChangeText={setPassword} />{error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}<DepthButton disabled={busy || !email || !password} onPress={submit}>{busy ? 'Signing in…' : t('signIn')}</DepthButton></GlassPanel></Screen>; }
+const styles = StyleSheet.create({ form: { gap: spacing.md }, title: { color: colors.text, fontSize: 32, fontWeight: '900' }, input: { minHeight: 58, borderRadius: 16, borderWidth: 1, borderColor: colors.border, color: colors.text, backgroundColor: colors.surface, paddingHorizontal: spacing.md, fontSize: 18 }, error: { color: colors.danger, fontSize: 16 } });

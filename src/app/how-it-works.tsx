@@ -1,0 +1,5 @@
+import { StyleSheet, Text } from 'react-native';
+import { GlassPanel, Screen } from '@/components/ui';
+import { colors, spacing } from '@/theme';
+export default function HowItWorks() { return <Screen><GlassPanel style={styles.panel}><Text style={styles.title}>How CurrencyAI works</Text><Text style={styles.body}>1. Capture one complete note in good light.{`\n\n`}2. Image-quality checks reject blur, glare, bad framing and multiple-note input.{`\n\n`}3. A MobileNetV3Small TensorFlow Lite classifier provides primary evidence.{`\n\n`}4. OCR looks for printed numerals. Optional Gemini analysis is only secondary evidence.{`\n\n`}5. A conservative decision engine resolves evidence. Any reliable ₹2000 evidence is rejected and can never be remapped to ₹500 or another supported note.</Text></GlassPanel></Screen>; }
+const styles = StyleSheet.create({ panel: { gap: spacing.md }, title: { color: colors.text, fontSize: 28, fontWeight: '900' }, body: { color: colors.textMuted, fontSize: 17, lineHeight: 25 } });

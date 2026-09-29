@@ -2,6 +2,36 @@
 
 # dependencies
 node_modules/
+.env
+.env.*
+!.env.example
+.venv/
+.tmp/
+.pip-cache/
+npm-debug.log*
+logs/
+*.log
+dist/
+dist-expo-check*/
+coverage/
+.expo/
+android/
+ios/
+SERVER/data/
+data/
+SERVER/dist/
+ml/dataset/raw/**
+ml/dataset/prepared/train/**
+ml/dataset/prepared/validation/**
+ml/dataset/prepared/test/**
+!ml/dataset/**/.gitkeep
+!ml/dataset/README.md
+ml/models/*.keras
+ml/models/*.h5
+ml/models/*.tflite
+ml/reports/*
+!ml/reports/.gitkeep
+temporary-uploads/
 
 # Expo
 .expo/

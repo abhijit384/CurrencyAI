@@ -1,0 +1,11 @@
+import { mkdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { env } from './env.js';
+const path = env.DATABASE_URL === ':memory:' ? ':memory:' : resolve(env.DATABASE_URL);
+if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
+export const db = new DatabaseSync(path);
+db.exec(`PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;
+CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS settings (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, json TEXT NOT NULL DEFAULT '{}', updated_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS history (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at TEXT NOT NULL, denomination TEXT, confidence_level TEXT, ml_result TEXT, ocr_result TEXT, gemini_result TEXT, image_quality TEXT, status TEXT NOT NULL, visual_assistance TEXT, model_version TEXT, prediction_mode TEXT NOT NULL);`);

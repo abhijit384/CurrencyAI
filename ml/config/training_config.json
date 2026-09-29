@@ -1,0 +1,15 @@
+{
+  "seed": 20260929,
+  "input_width": 224,
+  "input_height": 224,
+  "channels": 3,
+  "normalization": "MobileNetV3 built-in [0,255] preprocessing",
+  "batch_size": 32,
+  "stage1_epochs": 25,
+  "stage1_learning_rate": 0.001,
+  "stage2_epochs": 25,
+  "stage2_learning_rate": 0.00001,
+  "unfreeze_last_layers": 30,
+  "dropout": 0.25,
+  "split_percentages": { "train": 0.7, "validation": 0.15, "test": 0.15 }
+}

@@ -1,0 +1,12 @@
+{
+  "model_name": "currencyai_mobilenetv3",
+  "version": "1.0.0-untrained",
+  "input_width": 224,
+  "input_height": 224,
+  "channels": 3,
+  "input_dtype": "float32",
+  "normalization": "RGB float32 values in [0,255]; MobileNetV3Small includes preprocessing",
+  "class_order": ["10", "20", "50", "100", "200", "500", "UNSUPPORTED_2000", "OTHER_INVALID"],
+  "training_date": null,
+  "trained": false
+}
