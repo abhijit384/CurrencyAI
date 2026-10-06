@@ -1,3 +1,15 @@
+function normalizeVisualText(text: unknown) {
+  return typeof text !== 'string'
+    ? text
+    : text.replace(/\b(real|fake|genuine|counterfeit|authenticated|authentic)\b/gi, (word) =>
+        /^(real|genuine|authentic)$/i.test(word)
+          ? 'standard'
+          : /^(fake|counterfeit)$/i.test(word)
+            ? 'anomalous'
+            : 'observed',
+      );
+}
+
 /** Formatting only: never repair incomplete JSON or supply critical evidence fields. */
 export function parseGeminiJson(text: string): unknown {
   const trimmed = text.trim().replace(/^\uFEFF/, '');
@@ -8,16 +20,6 @@ export function parseGeminiJson(text: string): unknown {
 export function normalizeGeminiSecurityJson(raw: unknown): unknown {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
   const value = { ...(raw as Record<string, unknown>) };
-  const safe = (text: unknown) =>
-    typeof text !== 'string'
-      ? text
-      : text.replace(/\b(real|fake|genuine|counterfeit|authenticated|authentic)\b/gi, (word) =>
-          /^(real|genuine|authentic)$/i.test(word)
-            ? 'standard'
-            : /^(fake|counterfeit)$/i.test(word)
-              ? 'anomalous'
-              : 'observed',
-        );
   if (Array.isArray(value.observations)) {
     const seen = new Set<string>();
     value.observations = value.observations.flatMap((obs) => {
@@ -29,7 +31,7 @@ export function normalizeGeminiSecurityJson(raw: unknown): unknown {
         if (['tactile', 'uv', 'watermark_transmitted', 'color_shift_tilt'].includes(item.feature))
           item.status = 'NOT_TESTABLE_FROM_IMAGE';
       }
-      item.reason = safe(item.reason);
+      item.reason = normalizeVisualText(item.reason);
       return [item];
     });
   }
@@ -39,6 +41,29 @@ export function normalizeGeminiSecurityJson(raw: unknown): unknown {
     'warnings',
     'suspiciousObservations',
   ])
-    if (Array.isArray(value[key])) value[key] = value[key].map(safe);
+    if (Array.isArray(value[key])) value[key] = value[key].map(normalizeVisualText);
+  return value;
+}
+
+/** Apply the existing visual prose policy to optional combined security, without changing decisions. */
+export function normalizeDenominationSecurityJson(raw: unknown): unknown {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
+  const value = { ...(raw as Record<string, unknown>) };
+  if (
+    value.denominationAssessment &&
+    typeof value.denominationAssessment === 'object' &&
+    !Array.isArray(value.denominationAssessment)
+  )
+    value.denominationAssessment = { ...(value.denominationAssessment as Record<string, unknown>) };
+  for (const holder of [value, value.denominationAssessment]) {
+    if (!holder || typeof holder !== 'object' || Array.isArray(holder)) continue;
+    const record = holder as Record<string, unknown>;
+    const rawSecurity = record.securityAssessment;
+    if (!rawSecurity || typeof rawSecurity !== 'object' || Array.isArray(rawSecurity)) continue;
+    const security = { ...(rawSecurity as Record<string, unknown>) };
+    for (const key of ['observations', 'suspiciousObservations', 'limitations'])
+      if (Array.isArray(security[key])) security[key] = security[key].map(normalizeVisualText);
+    record.securityAssessment = security;
+  }
   return value;
 }

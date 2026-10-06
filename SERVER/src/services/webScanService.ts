@@ -2,6 +2,7 @@ import type { z } from 'zod';
 import { analyzeDenominationEvidence } from './denominationEvidenceService.js';
 import { analyzeVisualSecurity } from './visualSecurityService.js';
 import { imageSchema } from '../validators/security.js';
+import type { GeminiFailureCategory } from './geminiFailure.js';
 import { trackGeminiOperation } from './geminiUsage.js';
 export type WebStatus = 'REAL' | 'FAKE' | 'SPECIMEN' | 'UNABLE_TO_VERIFY' | 'INVALID';
 export interface WebScanResult {
@@ -37,16 +38,28 @@ export async function scanWebImage(
     limitations: [],
     message: 'The denomination could not be resolved. Try a clearer photo.',
   };
+  let failure: GeminiFailureCategory | undefined;
   const output = await trackGeminiOperation(() =>
     analyzeDenominationEvidence(
       { front, predictions: [], ocr: null, quality: unknownQuality },
-      undefined,
+      (reason) => { failure = reason as GeminiFailureCategory; },
       { scanId, operation: 'denomination' },
       signal,
+      { retryDelayMs: 2000 },
     ),
   );
   if (signal.aborted) throw new Error('WEB_SCAN_CANCELLED');
-  if (!output) return { ...base, message: 'Analysis is unavailable. Please try again later.' };
+  if (!output) {
+    const messages: Partial<Record<GeminiFailureCategory, string>> = {
+      GEMINI_TEMPORARILY_UNAVAILABLE: 'Gemini is temporarily busy. Your note was not assessed. Please try again shortly.',
+      GEMINI_QUOTA_EXHAUSTED: 'The analysis provider quota is exhausted. Your note was not assessed. Please try again after the quota resets.',
+      GEMINI_RATE_LIMITED: 'The analysis provider is receiving too many requests. Please wait before scanning again.',
+      GEMINI_TIMEOUT: 'The analysis provider did not respond in time. Please try again.',
+      GEMINI_NETWORK_ERROR: 'The server could not connect to the analysis provider. Please try again shortly.',
+      GEMINI_AUTH_ERROR: 'The analysis provider rejected the server API credentials. Please contact support.',
+    };
+    return { ...base, message: (failure && messages[failure]) || 'Analysis is unavailable. Please try again later.' };
+  }
   const a = output.denominationAssessment;
   const value = a.denomination ?? a.detected ?? null;
   if (

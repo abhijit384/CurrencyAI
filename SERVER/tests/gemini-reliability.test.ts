@@ -68,6 +68,24 @@ afterEach(() => {
 });
 
 describe('one bounded Gemini retry and safe failure categories', () => {
+  it('waits for the configured delay before its only retry', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetcher = vi.fn().mockResolvedValueOnce(probe())
+        .mockResolvedValueOnce(new Response('{}', { status: 503 }))
+        .mockResolvedValueOnce(generated({ denominationAssessment: assessment }));
+      vi.stubGlobal('fetch', fetcher);
+      const result = requestStructuredEvidence('test', {}, [front.imageBase64], {}, undefined, trace, 25_000, undefined, { retryDelayMs: 2000 });
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(fetcher).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await result).toEqual({ denominationAssessment: assessment });
+      expect(fetcher).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it.each([
     [429, 'GEMINI_RATE_LIMITED'],
     [502, 'GEMINI_TEMPORARILY_UNAVAILABLE'],

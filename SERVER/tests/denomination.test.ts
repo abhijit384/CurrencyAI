@@ -434,3 +434,41 @@ describe('separate secondary denomination evidence', () => {
     });
   });
 });
+
+
+describe('combined denomination security response boundary', () => {
+  async function analyze(output: unknown) {
+    env.GEMINI_API_KEY = 'test-key';
+    env.GEMINI_MODEL = 'gemini-3.5-flash-lite';
+    const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify(output) }] } }],
+    })));
+    vi.stubGlobal('fetch', fetcher);
+    const result = await analyzeDenominationEvidence(denominationInputSchema.parse(payload), undefined, {}, undefined, { verifyCapability: false });
+    expect(fetcher).toHaveBeenCalledOnce();
+    return result;
+  }
+  it.each(['top-level', 'nested'])('normalizes optional %s security prose without changing assessment', async (location) => {
+    const security = { documentType: 'NORMAL_BANKNOTE', assessment: 'SUSPICIOUS', observations: ['The layout resembles genuine currency.'], suspiciousObservations: ['A fake-looking emblem is visible.'], limitations: ['Cannot confirm authentic printing.'] };
+    const output = location === 'nested'
+      ? { denominationAssessment: { ...assessment, securityAssessment: security } }
+      : { denominationAssessment: assessment, securityAssessment: security };
+    const result = await analyze(output);
+    expect(result?.denominationAssessment.detected).toBe(100);
+    const block = location === 'nested' ? result?.denominationAssessment.securityAssessment : result?.securityAssessment;
+    expect(block).toMatchObject({ documentType: 'NORMAL_BANKNOTE', assessment: 'SUSPICIOUS', observations: ['The layout resembles standard currency.'], suspiciousObservations: ['A anomalous-looking emblem is visible.'], limitations: ['Cannot confirm standard printing.'] });
+  });
+  it('drops malformed optional security without inventing an assessment or losing denomination', async () => {
+    const result = await analyze({ denominationAssessment: { ...assessment, securityAssessment: { assessment: 'REAL' } }, securityAssessment: 'GENUINE' });
+    expect(result?.denominationAssessment.detected).toBe(100);
+    expect(result?.securityAssessment).toBeUndefined();
+    expect(result?.denominationAssessment.securityAssessment).toBeUndefined();
+  });
+  it('keeps specimen precedence even when optional reasons contain authenticity words', async () => {
+    const result = await analyze({ denominationAssessment: assessment, securityAssessment: { documentType: 'SPECIMEN_OR_SAMPLE', assessment: 'VISUALLY_CONSISTENT', suspiciousObservations: ['SPECIMEN is printed over an otherwise genuine-looking design.'] } });
+    expect(result?.securityAssessment).toMatchObject({ documentType: 'SPECIMEN_OR_SAMPLE', assessment: 'UNABLE_TO_VERIFY' });
+  });
+  it('still rejects unsafe core denomination evidence', async () => {
+    expect(await analyze({ denominationAssessment: { ...assessment, visibleEvidence: ['This note is genuine.'] } })).toBeNull();
+  });
+});

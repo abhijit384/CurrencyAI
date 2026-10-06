@@ -70,6 +70,22 @@ describe('isolated web scan adapter', () => {
     );
     expect(extra).not.toHaveBeenCalled();
   });
+  it.each([
+    ['GEMINI_TEMPORARILY_UNAVAILABLE', 'temporarily busy'],
+    ['GEMINI_QUOTA_EXHAUSTED', 'quota is exhausted'],
+    ['GEMINI_AUTH_ERROR', 'API credentials'],
+  ])('reports %s without assessing the note or calling security', async (category, message) => {
+    vi.spyOn(denomination, 'analyzeDenominationEvidence').mockImplementation(async (_input, onFailure) => {
+      onFailure?.(category);
+      return null;
+    });
+    const extra = vi.spyOn(security, 'analyzeVisualSecurity');
+    const result = await scanWebImage(front, 'provider-failure', new AbortController().signal);
+    expect(result.denomination).toBeNull();
+    expect(result.status).toBe('UNABLE_TO_VERIFY');
+    expect(result.message).toContain(message);
+    expect(extra).not.toHaveBeenCalled();
+  });
   it('security failure preserves resolved denomination', async () => {
     vi.spyOn(denomination, 'analyzeDenominationEvidence').mockResolvedValue(base);
     vi.spyOn(security, 'analyzeVisualSecurity').mockResolvedValue(null);

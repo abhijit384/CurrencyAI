@@ -19,6 +19,7 @@ export interface GeminiTransportTiming {
 }
 export interface GeminiRequestOptions {
   verifyCapability?: boolean;
+  retryDelayMs?: number;
   maxOutputTokens?: number;
   model?: string;
   thinkingLevel?: 'LOW' | 'MINIMAL';
@@ -54,7 +55,7 @@ async function checkHttp(response: Response, readText: (response: Response) => P
   const failure = classifyGeminiProviderFailure(response.status, payload);
   throw new TransportFailure(failure.category, response.status, failure.retryable);
 }
-function backoff(signal?: AbortSignal) {
+function backoff(signal?: AbortSignal, delayMs = 350) {
   return new Promise<void>((resolve, reject) => {
     const abort = () => {
       clearTimeout(timer);
@@ -63,7 +64,7 @@ function backoff(signal?: AbortSignal) {
     const timer = setTimeout(() => {
       signal?.removeEventListener('abort', abort);
       resolve();
-    }, 350);
+    }, delayMs);
     signal?.addEventListener('abort', abort, { once: true });
     if (signal?.aborted) abort();
   });
@@ -82,6 +83,9 @@ export async function requestStructuredEvidence(
   options: GeminiRequestOptions = {},
 ): Promise<unknown | null> {
   const started = Date.now();
+  const retryDelayMs = Number.isFinite(options.retryDelayMs)
+    ? Math.min(5000, Math.max(350, options.retryDelayMs!))
+    : 350;
   let requestMs = 0;
   let parseMs = 0;
   let requestCount = 0;
@@ -262,10 +266,10 @@ export async function requestStructuredEvidence(
           ...trace,
           category: failure.category,
           retryCount: 1,
-          backoffMs: 350,
+          backoffMs: retryDelayMs,
         });
         try {
-          await backoff(signal);
+          await backoff(signal, retryDelayMs);
         } catch {
           return fail('GEMINI_CANCELLED');
         }
