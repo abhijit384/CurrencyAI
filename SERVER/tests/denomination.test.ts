@@ -439,7 +439,7 @@ describe('separate secondary denomination evidence', () => {
 describe('combined denomination security response boundary', () => {
   async function analyze(output: unknown) {
     env.GEMINI_API_KEY = 'test-key';
-    env.GEMINI_MODEL = 'gemini-3.5-flash-lite';
+    env.GEMINI_MODEL = 'gemini-3.8-flash';
     const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({
       candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify(output) }] } }],
     })));

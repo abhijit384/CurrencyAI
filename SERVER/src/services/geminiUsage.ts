@@ -74,11 +74,11 @@ export async function trackGeminiOperation<T>(action: () => Promise<T>): Promise
 export function createGeminiRequestRecorder(trace: EvidenceTrace) {
   const usage = scope.getStore() ?? fresh(trace.scanId ?? 'untracked');
   const attempts = new Map<string, number>();
-  return (url: string) => {
+  return (url: string, retryOverride?: number) => {
     const parsed = new URL(url);
     // Explicit whitelist, excluding credentials, query strings and request payloads.
     const endpoint = `${parsed.origin}${parsed.pathname}`;
-    const retryAttempt = attempts.get(endpoint) ?? 0;
+    const retryAttempt = retryOverride ?? attempts.get(endpoint) ?? 0;
     attempts.set(endpoint, retryAttempt + 1);
     const operation = trace.operation ?? 'denomination';
     usage.summary[operation === 'denomination' ? 'denominationRequests' : 'securityRequests']++;

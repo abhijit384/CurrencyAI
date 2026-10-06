@@ -1,3 +1,4 @@
+import { guardNumeralMismatch } from './numeralMismatchSafety.js';
 import { env, getGeminiSecurityModel } from '../config/env.js';
 import { SPECIMEN_CLASSIFICATION_RULE, reliableSpecimenOCR } from './specimenEvidence.js';
 import { z } from 'zod';
@@ -37,7 +38,6 @@ export async function analyzeVisualSecurity(
 ) {
   trace = { ...trace, operation: 'security' };
   const model = getGeminiSecurityModel();
-  const flashLite = model?.replace(/^models\//, '') === 'gemini-3.5-flash-lite';
   const started = Date.now();
   if (reliableSpecimenOCR(input.ocr)) {
     const result = parseSecurityOutput({
@@ -100,7 +100,7 @@ export async function analyzeVisualSecurity(
     }
   };
   const output = await requestStructuredEvidence(
-    flashLite ? VISUAL_SECURITY_PROMPT : LEGACY_VISUAL_SECURITY_PROMPT,
+    LEGACY_VISUAL_SECURITY_PROMPT,
     {
       denomination: input.denomination,
       quality: input.quality,
@@ -119,7 +119,7 @@ export async function analyzeVisualSecurity(
       model,
       verifyCapability: false,
       maxOutputTokens: 4096,
-      thinkingLevel: flashLite ? 'MINIMAL' : 'LOW',
+      thinkingLevel: 'LOW',
       onTiming: (value) => {
         timing = value;
       },
@@ -133,7 +133,14 @@ export async function analyzeVisualSecurity(
   try {
     const normalized = normalizeGeminiSecurityJson(output);
     documentTypeSchema.parse((normalized as Record<string, unknown> | null)?.documentType);
-    const parsed = parseSecurityOutput(normalized);
+    const validated = parseSecurityOutput(normalized);
+    const parsed = guardNumeralMismatch(validated, Number(input.denomination), input.ocr);
+    if (parsed.securityAssessment !== validated.securityAssessment)
+      console.info('[CurrencyAI Security Safety]', {
+        scanId: trace.scanId, operation: 'security',
+        category: 'UNSUPPORTED_NUMERAL_CONTRADICTION',
+        denomination: Number(input.denomination), assessment: parsed.securityAssessment,
+      });
     reportTiming(Date.now() - parseStarted);
     logSecurityEvidence(trace, parsed);
     if (env.NODE_ENV === 'development')

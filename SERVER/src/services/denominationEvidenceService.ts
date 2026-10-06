@@ -1,3 +1,4 @@
+import { guardNumeralMismatch } from './numeralMismatchSafety.js';
 import { z } from 'zod';
 import { SPECIMEN_CLASSIFICATION_RULE } from './specimenEvidence.js';
 import { logGeminiFailure } from './geminiFailure.js';
@@ -75,7 +76,19 @@ export async function analyzeDenominationEvidence(
   }
   const parsed = denominationOutputSchema.safeParse(normalized);
   if (parsed.success) {
+    const established = input.ocr?.denominationEvidence?.primaryDenomination ??
+      (Number([...input.predictions].sort((a, b) => b.score - a.score)[0]?.className || 0) || null);
     for (const holder of [parsed.data, parsed.data.denominationAssessment]) {
+      if (holder.securityAssessment) {
+        const original = holder.securityAssessment;
+        holder.securityAssessment = guardNumeralMismatch(original, established, input.ocr);
+        if (holder.securityAssessment.assessment !== original.assessment)
+          console.info('[CurrencyAI Security Safety]', {
+            scanId: trace.scanId, operation: 'denomination',
+            category: 'UNSUPPORTED_NUMERAL_CONTRADICTION',
+            denomination: established, assessment: holder.securityAssessment.assessment,
+          });
+      }
       const security = holder.securityAssessment;
       // Missing classification invalidates only optional authenticity evidence, never denomination.
       if (security && !security.documentType) delete holder.securityAssessment;

@@ -11,8 +11,9 @@ const schema = z.object({
   AUTH_SECRET: z.string().min(32).default('development-only-secret-change-me-123456'),
   GEMINI_API_KEY: optionalString,
   GEMINI_MODEL: optionalString,
-  // Opt-in until the measured REAL/FAKE parity discrepancy is reviewed.
+  // Full Flash only; fallback shares the original two-attempt budget.
   GEMINI_SECURITY_MODEL: optionalString,
+  GEMINI_FALLBACK_MODEL: optionalString,
   DATABASE_URL: z.string().default('./data/currencyai.sqlite'),
   SMTP_HOST: optionalString,
   SMTP_PORT: z.coerce.number().int().positive().default(587),
@@ -30,6 +31,13 @@ export function parseEnvironment(input: Record<string, unknown>) {
   const result = schema.safeParse(input);
   if (!result.success) throw new Error('Invalid environment variable(s): ' + result.error.issues.map(i => i.path.join('.')).join(', '));
   const config = result.data;
+  for (const name of ['GEMINI_MODEL', 'GEMINI_SECURITY_MODEL', 'GEMINI_FALLBACK_MODEL'] as const) {
+    const model = config[name];
+    if (model && !/^gemini-\d+(?:\.\d+)?-flash$/.test(model))
+      throw new Error('Invalid full Flash model configuration: ' + name);
+  }
+  if (config.GEMINI_FALLBACK_MODEL && config.GEMINI_FALLBACK_MODEL !== 'gemini-3.5-flash')
+    throw new Error('GEMINI_FALLBACK_MODEL must be the validated full Flash fallback');
   const origins = config.CORS_ORIGINS.split(',').map(v => v.trim()).filter(Boolean);
   for (const origin of origins) {
     let url: URL;

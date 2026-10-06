@@ -33,7 +33,7 @@ const previousSchema = z.toJSONSchema(securityGenerationSchema.omit({ documentTy
 });
 const newSchema = z.toJSONSchema(securityGenerationSchema, { unrepresentable: 'any' });
 const previousModel = env.GEMINI_MODEL ?? 'gemini-3.5-flash';
-const newModel = env.GEMINI_SECURITY_MODEL ?? 'gemini-3.5-flash-lite';
+const newModel = env.GEMINI_SECURITY_MODEL ?? 'gemini-3.5-flash';
 env.GEMINI_SECURITY_MODEL = newModel;
 const nativeFetch = fetch;
 let responseBytes = 0;

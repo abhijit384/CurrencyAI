@@ -90,7 +90,9 @@ export async function requestStructuredEvidence(
   let parseMs = 0;
   let requestCount = 0;
   let retryCount = 0;
+  let fallbackUsed = false;
   const attempts = new Set<string>();
+
   const reportTiming = (httpStatus: number | null) => {
     const timing = {
       geminiMs: requestMs,
@@ -108,7 +110,7 @@ export async function requestStructuredEvidence(
       /* Optional diagnostics only. */
     }
   };
-  const model = (options.model ?? env.GEMINI_MODEL)?.replace(/^models\//, '');
+  let model = (options.model ?? env.GEMINI_MODEL)?.replace(/^models\//, '');
   const fail = (category: EvidenceFailure) => {
     logGeminiFailure(trace, category, null, false, Date.now() - started);
     onFailure?.(category);
@@ -116,7 +118,7 @@ export async function requestStructuredEvidence(
     return null;
   };
   if (!env.GEMINI_API_KEY || !model) return fail('GEMINI_CONFIGURATION_ERROR');
-  if (!/^[a-zA-Z0-9._-]+$/.test(model)) return fail('GEMINI_MODEL_ERROR');
+  if (/lite/i.test(model) || (env.NODE_ENV !== 'test' && !/^gemini-\d+(?:\.\d+)?-flash$/.test(model)) || !/^[a-zA-Z0-9._-]+$/.test(model)) return fail('GEMINI_MODEL_ERROR');
   const headers = { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY };
   const body = JSON.stringify({
     systemInstruction: { parts: [{ text: prompt }] },
@@ -149,9 +151,9 @@ export async function requestStructuredEvidence(
   const timedFetch = async (url: string, init: RequestInit, timeout: number) => {
     const requestStart = Date.now();
     try {
-      recordRequest(url);
+      recordRequest(url, fallbackUsed ? 1 : undefined);
       requestCount++;
-      if (attempts.has(url)) retryCount++;
+      if (fallbackUsed || attempts.has(url)) retryCount++;
       attempts.add(url);
       return await fetch(url, {
         ...init,
@@ -262,6 +264,20 @@ export async function requestStructuredEvidence(
         attempt,
       );
       if (attempt === 0 && failure.retryable && !signal?.aborted) {
+        // The fallback replaces the existing retry, never adds another attempt.
+        const fallback = env.GEMINI_FALLBACK_MODEL ?? 'gemini-3.5-flash';
+        if (model === 'gemini-3.8-flash' &&
+            ['GEMINI_TEMPORARILY_UNAVAILABLE', 'GEMINI_TIMEOUT'].includes(failure.category)) {
+          if (fallback !== 'gemini-3.5-flash') return fail('GEMINI_CONFIGURATION_ERROR');
+          console.info('[CurrencyAI Gemini] fallback', {
+            ...trace, primaryModel: model, fallbackModel: fallback,
+            category: failure.category, retryCount: 1,
+          });
+          model = fallback;
+          fallbackUsed = true;
+          // Generation itself verifies model access; no extra fallback probe.
+          verified = true;
+        }
         console.info('[CurrencyAI Gemini] retry', {
           ...trace,
           category: failure.category,

@@ -7,6 +7,7 @@ import { env } from '../src/config/env.js';
 import {
   analyzeVisualSecurity,
   VISUAL_SECURITY_PROMPT,
+  LEGACY_VISUAL_SECURITY_PROMPT,
 } from '../src/services/visualSecurityService.js';
 import { securityInputSchema } from '../src/validators/security.js';
 
@@ -71,7 +72,7 @@ const generated = (value: unknown) =>
 beforeEach(() => {
   env.GEMINI_API_KEY = 'PRIVATE_TEST_KEY';
   env.GEMINI_MODEL = 'gemini-3.5-flash';
-  env.GEMINI_SECURITY_MODEL = 'gemini-3.5-flash-lite';
+  env.GEMINI_SECURITY_MODEL = 'gemini-3.8-flash';
   env.NODE_ENV = 'development';
   vi.spyOn(console, 'info').mockImplementation(() => {});
   vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -122,10 +123,10 @@ describe('optimized authenticated visual-security pipeline', () => {
       expect(context.denomination).toBe(denomination);
       expect(context.confidence).toBeUndefined(); // Local confidence is not authenticity evidence.
       expect(context.ocr).toBeUndefined(); // No lengthy OCR re-identification task.
-      expect(body.systemInstruction.parts[0].text).toBe(VISUAL_SECURITY_PROMPT);
+      expect(body.systemInstruction.parts[0].text).toBe(LEGACY_VISUAL_SECURITY_PROMPT);
       expect(body.generationConfig).toMatchObject({
         maxOutputTokens: 4096,
-        thinkingConfig: { thinkingLevel: 'MINIMAL' },
+        thinkingConfig: { thinkingLevel: 'LOW' },
       });
       const schema = body.generationConfig.responseJsonSchema;
       expect(schema.properties.observations.maxItems).toBe(3);

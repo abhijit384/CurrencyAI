@@ -84,7 +84,7 @@ function transport(scanId: string, signal?: AbortSignal) {
 }
 beforeEach(() => {
   env.GEMINI_API_KEY = 'PRIVATE_TEST_KEY';
-  env.GEMINI_MODEL = 'usage-' + randomUUID();
+  env.GEMINI_MODEL = 'gemini-' + Date.now() + '.' + Math.floor(Math.random() * 1000000) + '-flash';
   // Exercise the actual production/development five-minute cache policy, without changing it.
   env.NODE_ENV = 'development';
   vi.spyOn(console, 'info').mockImplementation(() => {});

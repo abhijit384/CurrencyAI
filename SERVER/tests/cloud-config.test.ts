@@ -6,14 +6,14 @@ import { parseEnvironment, env } from '../src/config/env.js';
 import { createApp } from '../src/app/createApp.js';
 const production = { NODE_ENV: 'production', AUTH_SECRET: 'fixture-private-secret-at-least-32-characters',
   DATABASE_URL: 'postgresql://fixture:fixture@db.example.com/currencyai?sslmode=require',
-  BREVO_API_KEY: 'fixture-api-key', EMAIL_FROM: 'verified@example.com', GEMINI_API_KEY: 'fixture-gemini-key', GEMINI_MODEL: 'existing-model',
+  BREVO_API_KEY: 'fixture-api-key', EMAIL_FROM: 'verified@example.com', GEMINI_API_KEY: 'fixture-gemini-key', GEMINI_MODEL: 'gemini-3.8-flash',
   CORS_ORIGINS: 'https://currencyai.example.com' };
 const saved = { NODE_ENV: env.NODE_ENV, CORS_ORIGINS: env.CORS_ORIGINS };
 afterEach(() => { Object.assign(env, saved); vi.restoreAllMocks(); });
 describe('cloud environment and CORS', () => {
   it('accepts production PostgreSQL/Brevo config and keeps model choices', () => {
-    const e = parseEnvironment({ ...production, GEMINI_SECURITY_MODEL: 'existing-security-model' });
-    expect(e.GEMINI_MODEL).toBe('existing-model'); expect(e.GEMINI_SECURITY_MODEL).toBe('existing-security-model');
+    const e = parseEnvironment({ ...production, GEMINI_SECURITY_MODEL: 'gemini-3.8-flash' });
+    expect(e.GEMINI_MODEL).toBe('gemini-3.8-flash'); expect(e.GEMINI_SECURITY_MODEL).toBe('gemini-3.8-flash');
     expect(e.PORT).toBe(5000); expect(e.HOST).toBe('0.0.0.0');
   });
   it.each([

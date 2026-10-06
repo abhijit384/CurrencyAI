@@ -52,7 +52,7 @@ const transport = (scanId: string, onFailure = vi.fn()) =>
 
 beforeEach(() => {
   env.GEMINI_API_KEY = 'PRIVATE_TEST_KEY';
-  env.GEMINI_MODEL = 'quota-' + randomUUID();
+  env.GEMINI_MODEL = 'gemini-' + Date.now() + '.' + Math.floor(Math.random() * 1000000) + '-flash';
   env.NODE_ENV = 'development';
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   vi.spyOn(console, 'info').mockImplementation(() => {});

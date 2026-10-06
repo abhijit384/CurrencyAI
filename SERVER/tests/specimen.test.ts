@@ -57,7 +57,7 @@ const response = (v: unknown) =>
   );
 beforeEach(() => {
   env.GEMINI_API_KEY = 'PRIVATE_TEST_KEY';
-  env.GEMINI_SECURITY_MODEL = 'gemini-3.5-flash-lite';
+  env.GEMINI_SECURITY_MODEL = 'gemini-3.8-flash';
   vi.spyOn(console, 'info').mockImplementation(() => {});
   vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
@@ -86,16 +86,16 @@ describe('backend specimen boundary and multimodal request', () => {
       expect.objectContaining({ requestCount: 0, retryCount: 0 }),
     );
   });
-  it('weak marking is passed as evidence in the single Flash-Lite request', async () => {
+  it('weak marking is passed as evidence in the single full Flash request', async () => {
     const fetcher = vi.fn(async () => response(value()));
     vi.stubGlobal('fetch', fetcher);
     const result = await analyzeVisualSecurity(securityInputSchema.parse(make('SPECIMEN', 0.05)));
     expect(result?.documentType).toBe('NORMAL_BANKNOTE');
     expect(fetcher).toHaveBeenCalledOnce();
     const [url, init] = fetcher.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toContain('gemini-3.5-flash-lite:generateContent');
+    expect(url).toContain('gemini-3.8-flash:generateContent');
     const body = JSON.parse(init.body as string);
-    expect(body.generationConfig.thinkingConfig.thinkingLevel).toBe('MINIMAL');
+    expect(body.generationConfig.thinkingConfig.thinkingLevel).toBe('LOW');
     expect(JSON.parse(body.contents[0].parts[0].text).specimenEvidence.reliability).toBe('WEAK');
     expect(body.contents[0].parts[1].inlineData.mimeType).toBe('image/jpeg');
   });
@@ -144,7 +144,7 @@ it('missing required document type fails safely in one request without retry', a
   expect(failure).toHaveBeenCalledWith('GEMINI_SCHEMA_ERROR');
   expect(fetcher).toHaveBeenCalledOnce();
 });
-it('production defaults preserve the existing model until Flash-Lite parity review', async () => {
+it('production defaults preserve the existing model until full Flash parity review', async () => {
   env.GEMINI_SECURITY_MODEL = undefined;
   const originalModel = env.GEMINI_MODEL;
   env.GEMINI_MODEL = 'gemini-3.5-flash';
@@ -200,7 +200,7 @@ it('combined security cannot reuse missing document classification but keeps den
   }
 });
 
-it.each(['gemini-3.5-flash', 'gemini-3.5-flash-lite'])(
+it.each(['gemini-3.5-flash', 'gemini-3.8-flash'])(
   'unmarked suspicious banknotes retain SUSPICIOUS using %s',
   async (model) => {
     env.GEMINI_SECURITY_MODEL = model;
