@@ -3,6 +3,7 @@ import { analyzeDenominationEvidence } from './denominationEvidenceService.js';
 import { analyzeVisualSecurity } from './visualSecurityService.js';
 import { imageSchema } from '../validators/security.js';
 import { trackGeminiOperation } from './geminiUsage.js';
+import { env } from '../config/env.js';
 export type WebStatus = 'REAL' | 'FAKE' | 'SPECIMEN' | 'UNABLE_TO_VERIFY' | 'INVALID';
 export interface WebScanResult {
   scanId: string;
@@ -43,6 +44,7 @@ export async function scanWebImage(
       undefined,
       { scanId, operation: 'denomination' },
       signal,
+      env.WEB_GEMINI_MODEL,
     ),
   );
   if (signal.aborted) throw new Error('WEB_SCAN_CANCELLED');

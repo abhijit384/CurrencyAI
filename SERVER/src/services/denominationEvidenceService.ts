@@ -32,6 +32,7 @@ export async function analyzeDenominationEvidence(
   onFailure?: (reason: string) => void,
   trace: EvidenceTrace = {},
   signal?: AbortSignal,
+  model?: string,
 ) {
   trace = { ...trace, operation: 'denomination' };
   const started = Date.now();
@@ -54,6 +55,7 @@ export async function analyzeDenominationEvidence(
     trace,
     25_000,
     signal,
+    model ? { model } : undefined,
   );
   const parsed = denominationOutputSchema.safeParse(output);
   if (parsed.success) {

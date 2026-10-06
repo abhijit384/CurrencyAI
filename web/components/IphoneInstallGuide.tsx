@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { Icon } from './Icon';
+import { HearIphoneGuide } from './HearIphoneGuide';
 
 function ShareSymbol() {
   return <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 15V3m-4 4 4-4 4 4M7 10H4v11h16V10h-3" /></svg>;
@@ -46,6 +47,7 @@ export function IphoneInstallGuide() {
         <p className="eyebrow">FOR IPHONE · SAFARI</p>
         <h2 id="iphone-install-title">CurrencyAI on your Home Screen.</h2>
         <p>Keep CurrencyAI a tap away. Follow these four steps to add the web app to your iPhone.</p>
+        <HearIphoneGuide />
       </div>
       <ol className="iphone-guide-steps" role="list">
         {steps.map((step, index) => <li key={step.title}>

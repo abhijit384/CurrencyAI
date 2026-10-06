@@ -19,7 +19,7 @@ export const screenGuidance: Record<string, string> = {
   '/privacy': 'CurrencyAI privacy information.',
   '/terms': 'CurrencyAI terms and use information.',
   '/download': 'Get CurrencyAI. Download the Android app, or add CurrencyAI Web to your iPhone Home Screen.',
-  '/iphone': 'CurrencyAI for iPhone. Follow the Safari steps to add CurrencyAI to your Home Screen.',
+  '/iphone': 'CurrencyAI for iPhone. Follow the Safari steps to add CurrencyAI to your Home Screen. Use the Hear iPhone setup instructions button for spoken steps.',
 };
 // One manager owns the browser engine. Route and request generations invalidate every late callback.
 export class WebVoiceManager {

@@ -11,6 +11,7 @@ const schema = z.object({
   AUTH_SECRET: z.string().min(32).default('development-only-secret-change-me-123456'),
   GEMINI_API_KEY: optionalString,
   GEMINI_MODEL: optionalString,
+  WEB_GEMINI_MODEL: optionalString,
   // Opt-in until the measured REAL/FAKE parity discrepancy is reviewed.
   GEMINI_SECURITY_MODEL: optionalString,
   DATABASE_URL: z.string().default('./data/currencyai.sqlite'),
