@@ -1,0 +1,39 @@
+diff --git a/node_modules/react-native-fast-tflite/android/src/main/java/com/margelo/nitro/tflite/HybridAssetLoader.kt b/node_modules/react-native-fast-tflite/android/src/main/java/com/margelo/nitro/tflite/HybridAssetLoader.kt
+index c2360f5..4146fe4 100644
+--- a/node_modules/react-native-fast-tflite/android/src/main/java/com/margelo/nitro/tflite/HybridAssetLoader.kt
++++ b/node_modules/react-native-fast-tflite/android/src/main/java/com/margelo/nitro/tflite/HybridAssetLoader.kt
+@@ -2,6 +2,7 @@ package com.margelo.nitro.tflite
+ 
+ import androidx.annotation.Keep
+ import com.facebook.proguard.annotations.DoNotStrip
++import com.margelo.nitro.NitroModules
+ import com.margelo.nitro.core.ArrayBuffer
+ import com.margelo.nitro.core.Promise
+ import java.net.URL
+@@ -11,7 +12,25 @@ import java.net.URL
+ class HybridAssetLoader : HybridAssetLoaderSpec() {
+   override fun loadAsset(path: String): Promise<ArrayBuffer> {
+     return Promise.async {
+-      val bytes = URL(path).readBytes()
++      val context = NitroModules.applicationContext
++      val bytes = if (!path.contains(":") && context != null) {
++        val resId = context.resources.getIdentifier(path, "raw", context.packageName)
++        if (resId != 0) {
++          context.resources.openRawResource(resId).use { it.readBytes() }
++        } else {
++          URL(path).readBytes()
++        }
++      } else if (path.startsWith("file:///android_res/raw/") && context != null) {
++        val name = path.substringAfterLast("/").substringBeforeLast(".")
++        val resId = context.resources.getIdentifier(name, "raw", context.packageName)
++        if (resId != 0) {
++          context.resources.openRawResource(resId).use { it.readBytes() }
++        } else {
++          URL(path).readBytes()
++        }
++      } else {
++        URL(path).readBytes()
++      }
+       return@async ArrayBuffer.copy(bytes)
+     }
+   }

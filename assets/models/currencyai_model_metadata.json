@@ -1,0 +1,37 @@
+{
+  "model_name": "CurrencyAI_MobileNetV3Small",
+  "input_shape": [
+    1,
+    224,
+    224,
+    3
+  ],
+  "input_dtype": "float32",
+  "input_range": [
+    0,
+    255
+  ],
+  "channel_order": "RGB",
+  "class_order": [
+    "10",
+    "20",
+    "50",
+    "100",
+    "200",
+    "500",
+    "UNSUPPORTED_2000",
+    "OTHER_INVALID"
+  ],
+  "supported_denominations": [
+    10,
+    20,
+    50,
+    100,
+    200,
+    500
+  ],
+  "provisional_acceptance_threshold": 0.9,
+  "below_threshold": "LOW_CONFIDENCE",
+  "UNSUPPORTED_2000": "INVALID_CURRENCY_NOTE",
+  "OTHER_INVALID": "NO_CURRENCY_DETECTED"
+}

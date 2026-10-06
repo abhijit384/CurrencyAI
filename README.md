@@ -27,7 +27,9 @@ Copy-Item .env.example .env
 Copy-Item SERVER\.env.example SERVER\.env
 ```
 
-Edit `.env`: replace `YOUR_PC_LAN_IP` with the PC's IPv4 address from `ipconfig`. Phone and PC must be on the same Wi-Fi. Set a random 32+ character `AUTH_SECRET` in `SERVER\.env`.
+For USB development, keep `EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:5000` in `.env` and run `adb reverse tcp:5000 tcp:5000`. Set a random 32+ character `AUTH_SECRET` in `SERVER\.env`. Use a LAN URL only when intentionally testing over Wi-Fi.
+
+Email OTP requires an SMTP-capable transactional email account. Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, and `EMAIL_FROM` only in `SERVER\.env`. When SMTP is not configured or delivery fails, authentication returns `EMAIL_SERVICE_UNAVAILABLE`; the server never returns or logs an OTP.
 
 ## Start development
 
@@ -60,9 +62,9 @@ Rebuild the development client only after native dependency/config/Expo SDK chan
 
 ## Recognition modes
 
-`EXPO_PUBLIC_RECOGNITION_MODE=backend` is the safe initial default. `mock` is development-only and every mock result is visibly labelled “Demo prediction.” `on-device` requires a real exported model and tested pixel preprocessing. Until the dataset exists, real denomination output remains unavailable by design.
+`EXPO_PUBLIC_RECOGNITION_MODE=on-device` is the production default. It loads the bundled `assets/models/currencyai_mobilenetv3_float16.tflite` model and does not require the API, Gemini, or OCR for denomination recognition. `backend` remains an explicit fallback mode, while `mock` is development-only and every mock result is visibly labelled “Demo prediction.”
 
-The model contract is 224×224 RGB float32 in `[0,255]`; MobileNetV3Small contains its own preprocessing. Class order comes from machine-readable metadata, not a separately invented mobile list.
+The model contract is 224×224 RGB float32 in `[0,255]`; MobileNetV3Small contains its own preprocessing, so pixels are not divided by 255. Expo Camera corrects capture orientation, Expo ImageManipulator performs the native 224×224 resize used by training, and Skia decodes RGBA pixels before alpha is removed and values are packed in RGB order. Class order comes from `assets/models/currencyai_model_metadata.json`.
 
 ## ML environment and dataset
 
@@ -90,7 +92,7 @@ python ml\tests\verify_tflite.py ml\models\currencyai_mobilenetv3_float32.tflite
 
 Evaluation writes a classification report, confusion matrix and dedicated safety-confusion report to `ml\reports`. No metric is present until real test data exists. Select float16 only if its measured accuracy and safety are acceptable.
 
-For mobile, copy the chosen model to `assets\models`, update both metadata JSON files, and point the adapter to a device-readable local file URL. Because fast-tflite 3.0.1 has a current Android bundled-asset issue, verify loading on the actual development APK before changing the default from backend. Never let mobile preprocessing diverge from the metadata contract.
+The production mobile asset is bundled through a static `require` and Metro's `.tflite` asset extension. After changing the model, metadata, or native dependencies, create and install a new Android development build. Always verify model loading and at least one inference on a physical-device build before treating recognition as device-validated.
 
 ## CV, OCR and decision flow
 
@@ -98,7 +100,7 @@ For mobile, copy the chosen model to `assets\models`, update both metadata JSON 
 
 OCR produces raw text, detected numerals, a supported candidate, confidence and `unsupported2000Evidence`. A reliable `2000` flag short-circuits the decision. Gemini is called only by the server when `GEMINI_API_KEY` is set; its strict JSON is validated and it is never the sole denomination classifier.
 
-The decision engine first blocks ₹2000, then multiple/poor images, unavailable primary ML and non-currency, then checks ML/OCR agreement and conservative thresholds. Numeric probabilities remain internal; users see High/Moderate/Low confidence only.
+The decision engine first blocks ₹2000, then multiple/poor images, unavailable primary ML and non-currency, then checks ML/OCR agreement. Supported classes require a model softmax score of at least `0.90`; lower scores return `LOW_CONFIDENCE`. Numeric scores remain internal and are not presented as calibrated probabilities.
 
 ## Quality checks
 

@@ -1,0 +1,3 @@
+
+# Use NEXT_PUBLIC_ANDROID_APK_URL with public HTTPS storage before deployment.
+public/downloads/*.apk

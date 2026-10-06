@@ -1,0 +1,63 @@
+import { z } from 'zod';
+export const userSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  email: z.string(),
+  emailVerified: z.boolean(),
+});
+export const statusSchema = z.enum(['REAL', 'FAKE', 'SPECIMEN', 'UNABLE_TO_VERIFY', 'INVALID']);
+export const resultSchema = z
+  .object({
+    scanId: z.string(),
+    denomination: z
+      .union([
+        z.literal(10),
+        z.literal(20),
+        z.literal(50),
+        z.literal(100),
+        z.literal(200),
+        z.literal(500),
+      ])
+      .nullable(),
+    status: statusSchema,
+    reasons: z.array(z.string()),
+    limitations: z.array(z.string()),
+    message: z.string(),
+    historyId: z.string().optional(),
+  })
+  .transform((result) =>
+    result.denomination === null && result.status === 'REAL'
+      ? { ...result, status: 'UNABLE_TO_VERIFY' as const }
+      : result,
+  );
+export const historySchema = z.object({
+  total: z.number(),
+  history: z.array(
+    z.object({
+      id: z.string(),
+      createdAt: z.string(),
+      denomination: z.string().nullable(),
+      status: statusSchema,
+      reasons: z.array(z.string()),
+      source: z.string(),
+    }),
+  ),
+});
+export type User = z.infer<typeof userSchema>;
+export type ScanResult = z.infer<typeof resultSchema>;
+export type History = z.infer<typeof historySchema>;
+export function statusLabel(status: ScanResult['status']) {
+  return status === 'UNABLE_TO_VERIFY' ? 'UNABLE TO VERIFY' : status;
+}
+export function resultSpeech(result: ScanResult) {
+  const amount = result.denomination ? result.denomination + ' rupees. ' : '';
+  return result.status === 'REAL'
+    ? amount + 'Real.'
+    : result.status === 'FAKE'
+      ? 'Warning. ' + amount + 'Fake.'
+      : result.status === 'SPECIMEN'
+        ? amount + 'Specimen note. This is not valid circulating currency.'
+        : result.status === 'INVALID'
+          ? 'This is not a supported valid currency note.'
+          : amount + 'Unable to verify the visible security features.';
+}

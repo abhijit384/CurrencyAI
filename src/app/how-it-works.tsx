@@ -1,5 +1,31 @@
-import { StyleSheet, Text } from 'react-native';
+import { ScrollView, StyleSheet, Text } from 'react-native';
 import { GlassPanel, Screen } from '@/components/ui';
+import { useScreenVoice } from '@/accessibility/VoiceGuidanceProvider';
+import { voiceStrings } from '@/accessibility/voiceStrings';
+import { RepeatInstruction } from '@/accessibility/VoiceControls';
 import { colors, spacing } from '@/theme';
-export default function HowItWorks() { return <Screen><GlassPanel style={styles.panel}><Text style={styles.title}>How CurrencyAI works</Text><Text style={styles.body}>1. Capture one complete note in good light.{`\n\n`}2. Image-quality checks reject blur, glare, bad framing and multiple-note input.{`\n\n`}3. A MobileNetV3Small TensorFlow Lite classifier provides primary evidence.{`\n\n`}4. OCR looks for printed numerals. Optional Gemini analysis is only secondary evidence.{`\n\n`}5. A conservative decision engine resolves evidence. Any reliable ₹2000 evidence is rejected and can never be remapped to ₹500 or another supported note.</Text></GlassPanel></Screen>; }
-const styles = StyleSheet.create({ panel: { gap: spacing.md }, title: { color: colors.text, fontSize: 28, fontWeight: '900' }, body: { color: colors.textMuted, fontSize: 17, lineHeight: 25 } });
+export default function HowItWorks() {
+  const voice = useScreenVoice('help', voiceStrings.help);
+  return (
+    <Screen>
+      <ScrollView>
+        <GlassPanel style={styles.panel}>
+          <Text accessibilityRole="header" style={styles.title}>
+            How to scan a note
+          </Text>
+          <Text style={styles.body}>{voiceStrings.help}</Text>
+          <Text style={styles.body}>
+            Supported notes: 10, 20, 50, 100, 200 and 500 rupees. CurrencyAI does not support 2000
+            rupee notes. Visual assessment is not a guarantee of authenticity.
+          </Text>
+          <RepeatInstruction voice={voice} />
+        </GlassPanel>
+      </ScrollView>
+    </Screen>
+  );
+}
+const styles = StyleSheet.create({
+  panel: { gap: spacing.md },
+  title: { color: colors.text, fontSize: 28, fontWeight: '900' },
+  body: { color: colors.textMuted, fontSize: 17 },
+});

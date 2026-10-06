@@ -15,8 +15,9 @@ dist/
 dist-expo-check*/
 coverage/
 .expo/
-android/
-ios/
+/android/
+/ios/
+modules/**/android/build/
 SERVER/data/
 data/
 SERVER/dist/
@@ -76,3 +77,10 @@ example
 # generated native folders
 /ios
 /android
+
+# CurrencyAI release artifacts
+release/
+release-recognition-log.txt
+
+# Large APK downloads - host separately in production
+web/public/downloads/*.apk

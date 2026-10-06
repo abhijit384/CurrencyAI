@@ -1,0 +1,58 @@
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import request from 'supertest';
+import { database, isPostgres } from '../src/config/database.js';
+import { POSTGRES_SCHEMA } from '../src/config/postgresSchema.js';
+import { createApp } from '../src/app/createApp.js';
+import { emailService, type OtpEmail } from '../src/services/emailService.js';
+vi.hoisted(() => { process.env.DATABASE_URL = 'postgresql://fixture:fixture@localhost/test'; });
+vi.mock('pg', async () => {
+  const { newDb, DataType } = await import('pg-mem');
+  const memory = newDb({ noAstCoverageCheck: true });
+  memory.public.registerFunction({ name: 'pg_advisory_xact_lock', args: [DataType.integer], returns: DataType.integer, implementation: () => 0 });
+  return { ...memory.adapters.createPg(), types: { setTypeParser() {} } };
+});
+const app = createApp(); const delivered: OtpEmail[] = [];
+emailService.setDeliveryForTests(async m => { delivered.push(m); });
+afterAll(async () => { emailService.setDeliveryForTests(null); await database.close(); });
+const code = (purpose: OtpEmail['purpose']) => delivered.findLast(m => m.purpose === purpose)!.code;
+describe('PostgreSQL repository path (pg-mem, no live Neon)', () => {
+  it('uses all six existing tables, reinitializes additively, and preserves stored preferences', async () => {
+    expect(isPostgres).toBe(true);
+    await database.run(POSTGRES_SCHEMA);
+    await database.run("INSERT INTO users (id,name,email,password_hash,created_at) VALUES ('pref','Pref','pref@example.com','fixture','2026-01-01')");
+    await database.run("INSERT INTO settings (user_id,json,updated_at) VALUES ('pref',?,'2026-01-01')", JSON.stringify({ voice: false }));
+    await database.run(POSTGRES_SCHEMA);
+    expect((await database.get<{ json: string }>("SELECT json FROM settings WHERE user_id='pref'"))?.json).toContain('false');
+  });
+  it('preserves signup/login purpose binding, one-time OTP, sessions, history, and password reset', async () => {
+    const email = 'pg-user@example.com';
+    const start = await request(app).post('/auth/signup').send({ name: 'PG User', email, password: 'password123' });
+    expect(start.status).toBe(202);
+    expect((await request(app).post('/auth/login/verify-otp').send({ challengeId: start.body.challengeId, code: code('signup') })).status).toBe(400);
+    const signup = await request(app).post('/auth/signup/verify-otp').send({ challengeId: start.body.challengeId, code: code('signup') });
+    expect(signup.status).toBe(201);
+    expect((await request(app).post('/auth/signup/verify-otp').send({ challengeId: start.body.challengeId, code: code('signup') })).status).toBe(400);
+    const token = signup.body.token;
+    const headers = { Authorization: 'Bearer ' + token };
+    expect((await request(app).get('/auth/me').set(headers)).body.user.email).toBe(email);
+    const record = await request(app).post('/history').set(headers).send({ denomination: '500', confidenceLevel: 'HIGH', status: 'SUCCESS', predictionMode: 'on-device' });
+    expect(record.status).toBe(201);
+    const history = await request(app).get('/history').set(headers);
+    expect(history.body.history[0]).toMatchObject({ id: record.body.id, denomination: '500', confidenceLevel: 'HIGH', predictionMode: 'on-device' });
+    expect(history.body.history[0].createdAt).toBeTruthy();
+    expect((await request(app).get('/web/history').set(headers)).body.total).toBe(1);
+    const login = await request(app).post('/auth/login').send({ email, password: 'password123' });
+    expect(login.status).toBe(202);
+    const logged = await request(app).post('/auth/login/verify-otp').send({ challengeId: login.body.challengeId, code: code('login') });
+    expect(logged.status).toBe(200);
+    const forgot = await request(app).post('/auth/password/forgot').send({ email });
+    expect(forgot.status).toBe(202);
+    const grant = await request(app).post('/auth/password/verify-otp').send({ challengeId: forgot.body.challengeId, code: code('password_reset') });
+    expect(grant.status).toBe(200);
+    const reset = await request(app).post('/auth/password/reset').send({ resetToken: grant.body.resetToken, password: 'newpassword123', confirmPassword: 'newpassword123' });
+    expect(reset.status).toBe(200);
+    expect((await request(app).get('/auth/me').set(headers)).status).toBe(401);
+    expect((await request(app).post('/auth/password/reset').send({ resetToken: grant.body.resetToken, password: 'newpassword123', confirmPassword: 'newpassword123' })).status).toBe(410);
+    expect((await request(app).post('/auth/login').send({ email, password: 'newpassword123' })).status).toBe(202);
+  });
+});

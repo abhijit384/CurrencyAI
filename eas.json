@@ -9,7 +9,7 @@
     },
     "development-device": {
       "extends": "development",
-      "env": { "EXPO_PUBLIC_RECOGNITION_MODE": "backend" }
+      "env": { "EXPO_PUBLIC_RECOGNITION_MODE": "on-device" }
     }
   }
 }

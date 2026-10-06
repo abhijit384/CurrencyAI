@@ -1,22 +1,390 @@
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { type PropsWithChildren, useEffect } from 'react';
-import { Pressable, StyleSheet, Text, View, type PressableProps, type ViewProps } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type PressableProps,
+  type ViewProps,
+} from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, radii, spacing } from '@/theme';
+import { useSettings } from '@/contexts/SettingsContext';
 
-export function Screen({ children, ...props }: PropsWithChildren<ViewProps>) { return <SafeAreaView style={styles.screen} {...props}>{children}</SafeAreaView>; }
-export function GlassPanel({ children, style, ...props }: PropsWithChildren<ViewProps>) { return <BlurView intensity={22} tint="dark" style={[styles.panel, style]} {...props}>{children}</BlurView>; }
-export function DepthButton({ children, style, disabled, ...props }: PropsWithChildren<PressableProps>) { return <Pressable accessibilityRole="button" disabled={disabled} style={({ pressed }) => [styles.button, pressed && styles.buttonPressed, disabled && styles.disabled, typeof style === 'function' ? style({ pressed }) : style]} {...props}><LinearGradient colors={['#31DF91', '#138A58']} style={styles.buttonGradient}><Text style={styles.buttonText}>{children}</Text></LinearGradient></Pressable>; }
-export function TiltCard({ children }: PropsWithChildren) { return <GlassPanel style={styles.tiltCard}>{children}</GlassPanel>; }
-export function CurrencyOrb({ reducedMotion = false }: { reducedMotion?: boolean }) { const pulse = useSharedValue(1); useEffect(() => { if (!reducedMotion) pulse.value = withRepeat(withTiming(1.08, { duration: 1800, easing: Easing.inOut(Easing.ease) }), -1, true); }, [pulse, reducedMotion]); const animated = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] })); return <Animated.View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.orb, animated]}><Text style={styles.orbText}>₹</Text></Animated.View>; }
+export function Screen({ children, style, ...props }: PropsWithChildren<ViewProps>) {
+  return (
+    <LinearGradient colors={['#06100C', '#091712', '#050A08']} style={styles.screenGradient}>
+      <View pointerEvents="none" style={styles.ambientGlow} />
+      <SafeAreaView style={[styles.screen, style]} {...props}>
+        {children}
+      </SafeAreaView>
+    </LinearGradient>
+  );
+}
+export function GlassPanel({ children, style, ...props }: PropsWithChildren<ViewProps>) {
+  return (
+    <BlurView intensity={28} tint="dark" style={[styles.panel, style]} {...props}>
+      <LinearGradient
+        pointerEvents="none"
+        colors={['rgba(255,255,255,0.055)', 'rgba(48,217,139,0.015)']}
+        style={StyleSheet.absoluteFill}
+      />
+      {children}
+    </BlurView>
+  );
+}
+export function DepthButton({
+  children,
+  style,
+  disabled,
+  ...props
+}: PropsWithChildren<PressableProps>) {
+  const { settings } = useSettings();
+  return (
+    <Pressable
+      accessible
+      accessibilityRole="button"
+      accessibilityLabel={typeof children === 'string' ? children : undefined}
+      accessibilityState={{ disabled: Boolean(disabled) }}
+      disabled={disabled}
+      style={(state) => [
+        styles.button,
+        state.pressed && (settings.reducedMotion ? { opacity: 0.92 } : styles.buttonPressed),
+        disabled && styles.disabled,
+        typeof style === 'function' ? style(state) : style,
+      ]}
+      {...props}
+    >
+      <LinearGradient colors={['#31DF91', '#138A58']} style={styles.buttonGradient}>
+        <Text style={[styles.buttonText, settings.largeText && { fontSize: 20 }]}>{children}</Text>
+      </LinearGradient>
+    </Pressable>
+  );
+}
+export function TiltCard({ children }: PropsWithChildren) {
+  return <GlassPanel style={styles.tiltCard}>{children}</GlassPanel>;
+}
+export function CurrencyOrb({ reducedMotion = false }: { reducedMotion?: boolean }) {
+  const pulse = useSharedValue(1);
+  useEffect(() => {
+    pulse.value = reducedMotion
+      ? 1
+      : withRepeat(
+          withTiming(1.045, { duration: 2200, easing: Easing.inOut(Easing.ease) }),
+          -1,
+          true,
+        );
+  }, [pulse, reducedMotion]);
+  const animated = useAnimatedStyle(() => ({
+    transform: [
+      { perspective: 800 },
+      { rotateX: '-7deg' },
+      { rotateY: '9deg' },
+      { scale: pulse.value },
+    ],
+  }));
+  return (
+    <Animated.View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={[styles.orbShadow, animated]}
+    >
+      <LinearGradient colors={['#284D3D', '#102A20', '#07130E']} style={styles.orb}>
+        <View style={styles.orbRim} />
+        <View style={styles.orbReflection} />
+        <Text style={styles.orbText}>₹</Text>
+        <Text style={styles.orbCaption}>AI VISION</Text>
+      </LinearGradient>
+    </Animated.View>
+  );
+}
 export const AIOrb = CurrencyOrb;
-export function VoiceWave() { return <View accessibilityLabel="Voice guidance active" style={styles.wave}>{[12, 24, 34, 20, 28].map((height, i) => <View key={i} style={[styles.waveBar, { height }]} />)}</View>; }
-export function ScanFrame() { return <View accessibilityElementsHidden style={styles.scanFrame} />; }
-export function ProcessingRing() { return <View accessibilityLabel="Processing image" style={styles.processingRing}><Text style={styles.processingText}>AI</Text></View>; }
-export function ResultRevealCard({ children }: PropsWithChildren) { return <GlassPanel style={styles.resultCard}>{children}</GlassPanel>; }
-export function StatusPill({ children, danger = false }: PropsWithChildren<{ danger?: boolean }>) { return <View style={[styles.pill, danger && styles.pillDanger]}><Text style={styles.pillText}>{children}</Text></View>; }
-export function ConfidenceIndicator({ level }: { level: 'HIGH' | 'MODERATE' | 'LOW' }) { const width = level === 'HIGH' ? '100%' : level === 'MODERATE' ? '65%' : '30%'; return <View accessible accessibilityLabel={`${level.toLowerCase()} confidence`} style={styles.confidenceTrack}><View style={[styles.confidenceFill, { width }]} /></View>; }
+export function VoiceWave({ enabled = true }: { enabled?: boolean }) {
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={[styles.wave, !enabled && { opacity: 0.35 }]}
+    >
+      {[12, 24, 34, 20, 28].map((height, i) => (
+        <View key={i} style={[styles.waveBar, { height }]} />
+      ))}
+    </View>
+  );
+}
+export function ScanFrame() {
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={styles.scanFrame}
+    >
+      <View style={[styles.corner, styles.topLeft]} />
+      <View style={[styles.corner, styles.topRight]} />
+      <View style={[styles.corner, styles.bottomLeft]} />
+      <View style={[styles.corner, styles.bottomRight]} />
+      <LinearGradient
+        colors={['transparent', 'rgba(65,231,156,0.55)', 'transparent']}
+        style={styles.scanLine}
+      />
+    </View>
+  );
+}
+export function ProcessingRing({ reducedMotion = false }: { reducedMotion?: boolean }) {
+  const rotation = useSharedValue(0);
+  useEffect(() => {
+    rotation.value = reducedMotion
+      ? 0
+      : withRepeat(withTiming(360, { duration: 2400, easing: Easing.linear }), -1);
+  }, [reducedMotion, rotation]);
+  const animated = useAnimatedStyle(() => ({ transform: [{ rotate: `${rotation.value}deg` }] }));
+  return (
+    <View accessibilityLabel="Processing image" style={styles.processingShell}>
+      <Animated.View style={[styles.processingRing, animated]} />
+      <LinearGradient colors={['#173A2B', '#09150F']} style={styles.processingCore}>
+        <Text style={styles.processingText}>AI</Text>
+      </LinearGradient>
+    </View>
+  );
+}
+export function ResultRevealCard({ children }: PropsWithChildren) {
+  return <GlassPanel style={styles.resultCard}>{children}</GlassPanel>;
+}
+export function StatusPill({ children, danger = false }: PropsWithChildren<{ danger?: boolean }>) {
+  return (
+    <View style={[styles.pill, danger && styles.pillDanger]}>
+      <View style={[styles.pillDot, danger && styles.pillDotDanger]} />
+      <Text style={styles.pillText}>{children}</Text>
+    </View>
+  );
+}
+export function ConfidenceIndicator({ level }: { level: 'HIGH' | 'MODERATE' | 'LOW' }) {
+  const width = level === 'HIGH' ? '100%' : level === 'MODERATE' ? '65%' : '30%';
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${level.toLowerCase()} confidence`}
+      style={styles.confidenceTrack}
+    >
+      <View style={[styles.confidenceFill, { width }]} />
+    </View>
+  );
+}
 
-const styles = StyleSheet.create({ screen: { flex: 1, backgroundColor: colors.background, padding: spacing.lg }, panel: { borderRadius: radii.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: 'rgba(16,32,25,0.76)', overflow: 'hidden', padding: spacing.lg }, button: { minHeight: 64, borderRadius: radii.md, overflow: 'hidden', shadowColor: colors.emerald, shadowOpacity: 0.28, shadowRadius: 18, elevation: 8 }, buttonGradient: { minHeight: 64, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.lg }, buttonText: { color: '#03170D', fontSize: 18, fontWeight: '900', letterSpacing: 0.8 }, buttonPressed: { transform: [{ scale: 0.98 }], opacity: 0.9 }, disabled: { opacity: 0.45 }, tiltCard: { minHeight: 120 }, orb: { width: 132, height: 132, borderRadius: 66, backgroundColor: colors.surfaceStrong, borderWidth: 2, borderColor: colors.emerald, alignItems: 'center', justifyContent: 'center', shadowColor: colors.emerald, shadowOpacity: 0.5, shadowRadius: 30, elevation: 12 }, orbText: { color: colors.gold, fontSize: 64, fontWeight: '800' }, wave: { height: 44, flexDirection: 'row', gap: 5, alignItems: 'center', justifyContent: 'center' }, waveBar: { width: 5, borderRadius: 4, backgroundColor: colors.emerald }, scanFrame: { position: 'absolute', left: '8%', right: '8%', top: '26%', height: '38%', borderWidth: 3, borderColor: colors.emerald, borderRadius: radii.md }, processingRing: { width: 150, height: 150, borderRadius: 75, borderWidth: 8, borderColor: colors.emerald, borderTopColor: colors.gold, alignItems: 'center', justifyContent: 'center' }, processingText: { color: colors.text, fontSize: 28, fontWeight: '900' }, resultCard: { alignItems: 'center', gap: spacing.md }, pill: { backgroundColor: colors.emeraldDark, borderRadius: radii.pill, paddingHorizontal: spacing.md, paddingVertical: spacing.sm }, pillDanger: { backgroundColor: '#6E2630' }, pillText: { color: colors.text, fontWeight: '800' }, confidenceTrack: { width: '100%', height: 10, borderRadius: 5, backgroundColor: '#283B32', overflow: 'hidden' }, confidenceFill: { height: 10, borderRadius: 5, backgroundColor: colors.emerald } });
+const styles = StyleSheet.create({
+  screenGradient: { flex: 1 },
+  ambientGlow: {
+    position: 'absolute',
+    width: 280,
+    height: 280,
+    borderRadius: 140,
+    top: -150,
+    right: -100,
+    backgroundColor: 'rgba(40,179,116,0.12)',
+  },
+  screen: { flex: 1, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+  panel: {
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: 'rgba(13,29,22,0.82)',
+    overflow: 'hidden',
+    padding: spacing.lg,
+    shadowColor: '#000',
+    shadowOpacity: 0.35,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 14 },
+    elevation: 10,
+  },
+  button: {
+    minHeight: 68,
+    borderRadius: radii.md,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(116,255,190,0.48)',
+    shadowColor: colors.emerald,
+    shadowOpacity: 0.26,
+    shadowRadius: 22,
+    shadowOffset: { width: 0, height: 9 },
+    elevation: 9,
+  },
+  buttonGradient: {
+    minHeight: 68,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+  },
+  buttonText: {
+    color: '#02180D',
+    fontSize: 18,
+    fontWeight: '900',
+    letterSpacing: 0.9,
+    textAlign: 'center',
+  },
+  buttonPressed: { transform: [{ translateY: 2 }, { scale: 0.985 }], opacity: 0.92 },
+  disabled: { opacity: 0.42 },
+  tiltCard: { minHeight: 120 },
+  orbShadow: {
+    width: 168,
+    height: 168,
+    borderRadius: 84,
+    shadowColor: colors.emerald,
+    shadowOpacity: 0.48,
+    shadowRadius: 38,
+    shadowOffset: { width: 0, height: 20 },
+    elevation: 17,
+  },
+  orb: {
+    width: 168,
+    height: 168,
+    borderRadius: 84,
+    borderWidth: 1,
+    borderColor: 'rgba(121,255,197,0.55)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  orbRim: {
+    position: 'absolute',
+    width: 138,
+    height: 138,
+    borderRadius: 69,
+    borderWidth: 1,
+    borderColor: 'rgba(215,184,99,0.34)',
+  },
+  orbReflection: {
+    position: 'absolute',
+    width: 94,
+    height: 42,
+    borderRadius: 47,
+    top: 18,
+    left: 31,
+    backgroundColor: 'rgba(255,255,255,0.10)',
+    transform: [{ rotate: '-18deg' }],
+  },
+  orbText: {
+    color: colors.gold,
+    fontSize: 70,
+    lineHeight: 82,
+    fontWeight: '800',
+    textShadowColor: 'rgba(212,175,93,0.35)',
+    textShadowRadius: 16,
+  },
+  orbCaption: {
+    color: colors.textMuted,
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 2.1,
+    marginTop: -7,
+  },
+  wave: {
+    height: 40,
+    flexDirection: 'row',
+    gap: 5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  waveBar: { width: 4, borderRadius: 4, backgroundColor: colors.emerald, opacity: 0.84 },
+  scanFrame: {
+    position: 'absolute',
+    left: '7%',
+    right: '7%',
+    top: '25%',
+    height: '39%',
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.22)',
+    overflow: 'hidden',
+  },
+  corner: { position: 'absolute', width: 44, height: 44, borderColor: colors.emerald },
+  topLeft: {
+    top: -1,
+    left: -1,
+    borderTopWidth: 4,
+    borderLeftWidth: 4,
+    borderTopLeftRadius: radii.md,
+  },
+  topRight: {
+    top: -1,
+    right: -1,
+    borderTopWidth: 4,
+    borderRightWidth: 4,
+    borderTopRightRadius: radii.md,
+  },
+  bottomLeft: {
+    bottom: -1,
+    left: -1,
+    borderBottomWidth: 4,
+    borderLeftWidth: 4,
+    borderBottomLeftRadius: radii.md,
+  },
+  bottomRight: {
+    bottom: -1,
+    right: -1,
+    borderBottomWidth: 4,
+    borderRightWidth: 4,
+    borderBottomRightRadius: radii.md,
+  },
+  scanLine: { position: 'absolute', left: 18, right: 18, top: '50%', height: 2 },
+  processingShell: { width: 172, height: 172, alignItems: 'center', justifyContent: 'center' },
+  processingRing: {
+    position: 'absolute',
+    width: 172,
+    height: 172,
+    borderRadius: 86,
+    borderWidth: 5,
+    borderColor: 'rgba(48,217,139,0.16)',
+    borderTopColor: colors.emerald,
+    borderRightColor: colors.gold,
+  },
+  processingCore: {
+    width: 132,
+    height: 132,
+    borderRadius: 66,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  processingText: { color: colors.gold, fontSize: 30, fontWeight: '900', letterSpacing: 2 },
+  resultCard: {
+    width: '100%',
+    flexShrink: 0,
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.xl,
+  },
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: 'rgba(26,113,74,0.44)',
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: 'rgba(85,232,158,0.28)',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  pillDanger: { backgroundColor: 'rgba(110,38,48,0.62)', borderColor: 'rgba(255,107,118,0.35)' },
+  pillDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.emerald },
+  pillDotDanger: { backgroundColor: colors.danger },
+  pillText: { color: colors.text, fontSize: 13, fontWeight: '800', letterSpacing: 0.7 },
+  confidenceTrack: {
+    width: '100%',
+    height: 11,
+    borderRadius: 6,
+    backgroundColor: '#26372F',
+    overflow: 'hidden',
+  },
+  confidenceFill: { height: 11, borderRadius: 6, backgroundColor: colors.emerald },
+});

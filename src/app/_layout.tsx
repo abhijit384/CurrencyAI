@@ -1,12 +1,89 @@
-import { Stack } from 'expo-router';
+import { VoiceGuidanceProvider, useVoiceEnvironment } from '@/accessibility/VoiceGuidanceProvider';
+import { SettingsProvider, useSettings } from '@/contexts/SettingsContext';
+import { Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { AuthProvider } from '@/contexts/AuthContext';
+import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { ScanProvider } from '@/contexts/ScanContext';
-import { SettingsProvider } from '@/contexts/SettingsContext';
 import { colors } from '@/theme';
+import { checkApiHealth } from '@/api/client';
 
 export default function RootLayout() {
-  return <GestureHandlerRootView style={{ flex: 1 }}><SafeAreaProvider><SettingsProvider><AuthProvider><ScanProvider><StatusBar style="light" /><Stack screenOptions={{ headerStyle: { backgroundColor: colors.background }, headerTintColor: colors.text, contentStyle: { backgroundColor: colors.background }, animation: 'fade' }}><Stack.Screen name="index" options={{ headerShown: false }} /><Stack.Screen name="auth/welcome" options={{ headerShown: false }} /><Stack.Screen name="auth/login" options={{ title: 'Sign in' }} /><Stack.Screen name="auth/signup" options={{ title: 'Create account' }} /><Stack.Screen name="(tabs)" options={{ headerShown: false }} /><Stack.Screen name="scan/camera" options={{ title: 'Scan currency' }} /><Stack.Screen name="scan/processing" options={{ title: 'Analyzing', gestureEnabled: false }} /><Stack.Screen name="scan/result" options={{ title: 'Result', gestureEnabled: false }} /></Stack></ScanProvider></AuthProvider></SettingsProvider></SafeAreaProvider></GestureHandlerRootView>;
+  useEffect(() => {
+    if (__DEV__) {
+      void checkApiHealth();
+    }
+  }, []);
+
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <SettingsProvider>
+          <VoiceGuidanceProvider>
+            <AuthProvider>
+              <ScanProvider>
+                <StatusBar style="light" />
+                <AccessibleStack />
+              </ScanProvider>
+            </AuthProvider>
+          </VoiceGuidanceProvider>
+        </SettingsProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
+}
+
+function AccessibleStack() {
+  const { settings } = useSettings();
+  const { user, loading } = useAuth();
+  const route = usePathname();
+  const { ready } = useVoiceEnvironment();
+  useEffect(() => {
+    if (__DEV__)
+      console.info('[CurrencyAI Startup]', {
+        authHydrated: !loading,
+        authenticated: Boolean(user),
+        route,
+        voiceProviderReady: ready,
+      });
+  }, [loading, user, route, ready]);
+  return (
+    <Stack
+      screenOptions={{
+        headerStyle: { backgroundColor: colors.background },
+        headerTintColor: colors.text,
+        contentStyle: { backgroundColor: colors.background },
+        animation: settings.reducedMotion ? 'none' : 'fade',
+      }}
+    >
+      <Stack.Screen name="index" options={{ headerShown: false }} />
+      <Stack.Screen name="auth/welcome" options={{ headerShown: false }} />
+      <Stack.Screen name="auth/login" options={{ headerShown: false }} />
+      <Stack.Screen name="auth/signup" options={{ headerShown: false }} />
+      <Stack.Screen name="auth/otp" options={{ headerShown: false, gestureEnabled: false }} />
+      <Stack.Screen name="auth/forgot-password" options={{ headerShown: false }} />
+      <Stack.Screen name="auth/reset-otp" options={{ headerShown: false, gestureEnabled: false }} />
+      <Stack.Screen
+        name="auth/reset-password"
+        options={{ headerShown: false, gestureEnabled: false }}
+      />
+      <Stack.Screen
+        name="auth/reset-success"
+        options={{ headerShown: false, gestureEnabled: false }}
+      />
+      <Stack.Screen
+        name="auth/accessibility"
+        options={{ title: 'Accessibility', gestureEnabled: false }}
+      />
+      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="scan/camera" options={{ title: 'Scan currency' }} />
+      <Stack.Screen
+        name="scan/processing"
+        options={{ title: 'Analyzing', gestureEnabled: false }}
+      />
+      <Stack.Screen name="scan/result" options={{ title: 'Result', gestureEnabled: false }} />
+    </Stack>
+  );
 }

@@ -1,0 +1,32 @@
+{
+  "result": {
+    "scanId": "web-smoke-1791273826510",
+    "denomination": 500,
+    "status": "REAL",
+    "reasons": [
+      "The banknote displays standard design elements of the Mahatma Gandhi (New) Series 500 rupee note",
+      "Serial number 0FB 622565 is printed in ascending font size on the top-left and bottom-right",
+      "Ashoka Pillar emblem is visible on the right side",
+      "Guarantee and promise clauses signed by the Governor are present"
+    ],
+    "limitations": [
+      "Alamy stock photo watermarks overlay the image",
+      "Only the obverse side of the banknote is visible"
+    ],
+    "message": "Automated visual assessment — not a guarantee of authenticity."
+  },
+  "usage": {
+    "scanId": "web-smoke-1791273826510",
+    "denominationRequests": 2,
+    "securityRequests": 0,
+    "retries": 0,
+    "totalGeminiRequests": 2
+  },
+  "elapsedMs": 8871,
+  "image": {
+    "width": 1280,
+    "height": 939,
+    "bytes": 302899
+  },
+  "scope": "One genuine dataset image; not a physical-device or authenticity-accuracy benchmark."
+}

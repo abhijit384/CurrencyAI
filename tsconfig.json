@@ -19,5 +19,10 @@
     ".expo/types/**/*.ts",
     "expo-env.d.ts"
   ],
-  "exclude": ["src/components/animated-icon*", "src/components/external-link.tsx", "src/components/ui/collapsible.tsx"]
+  "exclude": [
+    "src/components/animated-icon*",
+    "src/components/external-link.tsx",
+    "src/components/ui/collapsible.tsx",
+    "web/**"
+  ]
 }

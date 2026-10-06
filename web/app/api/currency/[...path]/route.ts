@@ -1,0 +1,204 @@
+import { ensureServiceAwake } from '../../../../lib/serviceWake';
+import { NextRequest, NextResponse } from 'next/server';
+import { cookies } from 'next/headers';
+import { z } from 'zod';
+export const maxDuration = 150;
+const challengeSchema = z.object({
+  purpose: z.enum(['login', 'signup', 'password']),
+  challengeId: z.string(),
+  emailHint: z.string(),
+  expiresAt: z.number(),
+  resendAt: z.number(),
+});
+const options = {
+  httpOnly: true,
+  sameSite: 'lax' as const,
+  secure: process.env.NODE_ENV === 'production',
+  path: '/',
+};
+export async function GET(req: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
+  return handle(req, (await ctx.params).path.join('/'));
+}
+export async function POST(req: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
+  return handle(req, (await ctx.params).path.join('/'));
+}
+async function handle(req: NextRequest, path: string) {
+  const jar = await cookies();
+  const post = req.method === 'POST';
+  const respond = (data: unknown, status = 200) =>
+    NextResponse.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
+  if (post && req.headers.get('origin') !== req.nextUrl.origin)
+    return respond({ code: 'FORBIDDEN' }, 403);
+  if (Number(req.headers.get('content-length') ?? 0) > 7000000)
+    return respond({ code: 'IMAGE_TOO_LARGE' }, 413);
+  let body: Record<string, unknown> = {};
+  if (post) {
+    try {
+      const reader = req.body?.getReader();
+      const chunks: Uint8Array[] = [];
+      let size = 0;
+      if (reader) {
+        while (true) {
+          const part = await reader.read();
+          if (part.done) break;
+          size += part.value.byteLength;
+          if (size > 7000000) {
+            await reader.cancel();
+            return respond({ code: 'IMAGE_TOO_LARGE' }, 413);
+          }
+          chunks.push(part.value);
+        }
+      }
+      const value: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      body = z.record(z.string(), z.unknown()).parse(value);
+    } catch {
+      return respond({ code: 'INVALID_REQUEST' }, 400);
+    }
+  }
+  if (path === 'auth/logout' && post) {
+    jar.delete('currencyai_session');
+    jar.delete('currencyai_challenge');
+    jar.delete('currencyai_reset');
+    return respond({ ok: true });
+  }
+  const challenge = () => {
+    try {
+      return challengeSchema.parse(JSON.parse(jar.get('currencyai_challenge')?.value ?? ''));
+    } catch {
+      return null;
+    }
+  };
+  if (path === 'auth/challenge' && !post) {
+    const c = challenge();
+    return c
+      ? respond({
+          purpose: c.purpose,
+          emailHint: c.emailHint,
+          expiresAt: c.expiresAt,
+          resendAt: c.resendAt,
+        })
+      : respond({ code: 'OTP_EXPIRED' }, 400);
+  }
+  let target = '';
+  if (!post) {
+    target =
+      path === 'auth/me'
+        ? '/auth/me'
+        : path === 'history'
+          ? '/web/history'
+          : path === 'health'
+            ? '/health'
+            : '';
+  } else {
+    const map: Record<string, string> = {
+      'auth/login': '/auth/login',
+      'auth/signup': '/auth/signup',
+      'auth/password/forgot': '/auth/password/forgot',
+      scan: '/web/scan',
+    };
+    target = map[path] ?? '';
+    if (path === 'auth/verify' || path === 'auth/otp/resend') {
+      const c = challenge();
+      if (!c) return respond({ code: 'OTP_EXPIRED' }, 400);
+      body =
+        path === 'auth/verify'
+          ? { challengeId: c.challengeId, code: body.code }
+          : { challengeId: c.challengeId };
+      target =
+        path === 'auth/otp/resend'
+          ? '/auth/otp/resend'
+          : c.purpose === 'password'
+            ? '/auth/password/verify-otp'
+            : '/auth/' + c.purpose + '/verify-otp';
+    }
+    if (path === 'auth/password/reset') {
+      const resetToken = jar.get('currencyai_reset')?.value;
+      if (!resetToken) return respond({ code: 'OTP_EXPIRED' }, 400);
+      target = '/auth/password/reset';
+      body = { password: body.password, confirmPassword: body.confirmPassword, resetToken };
+    }
+  }
+  if (!target) return respond({ code: 'NOT_FOUND' }, 404);
+  const privateRoute = ['/auth/me', '/web/scan', '/web/history'].includes(target);
+  const token = jar.get('currencyai_session')?.value;
+  if (privateRoute && !token) return respond({ code: 'UNAUTHORIZED' }, 401);
+  const origin = process.env.CURRENCYAI_API_URL || 'http://127.0.0.1:5000';
+  try {
+    const upstream = new URL(target, origin);
+    if (
+      process.env.NODE_ENV === 'production' &&
+      upstream.protocol !== 'https:' &&
+      !['localhost', '127.0.0.1', '[::1]'].includes(upstream.hostname)
+    )
+      return respond({ code: 'API_UNAVAILABLE' }, 503);
+    if (target !== '/health') await ensureServiceAwake(origin, req.signal);
+    const response = await fetch(upstream, {
+      method: req.method,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(privateRoute ? { Authorization: 'Bearer ' + token } : {}),
+      },
+      body: post ? JSON.stringify(body) : undefined,
+      cache: 'no-store',
+      signal: AbortSignal.any([req.signal, AbortSignal.timeout(85000)]),
+    });
+    const parsed: z.ZodSafeParseResult<Record<string, unknown>> = z
+      .record(z.string(), z.unknown())
+      .safeParse(await response.json());
+    if (!parsed.success) return respond({ code: 'API_UNAVAILABLE' }, 502);
+    const value = parsed.data;
+    if (!response.ok) {
+      if (response.status === 401 && privateRoute) jar.delete('currencyai_session');
+      return respond(
+        { code: typeof value.code === 'string' ? value.code : 'API_UNAVAILABLE' },
+        response.status,
+      );
+    }
+    if (
+      ['/auth/login', '/auth/signup', '/auth/password/forgot', '/auth/otp/resend'].includes(target)
+    ) {
+      const c = z
+        .object({
+          challengeId: z.string(),
+          emailHint: z.string(),
+          expiresInSeconds: z.number(),
+          resendAvailableInSeconds: z.number(),
+        })
+        .parse(value);
+      const purpose =
+        target === '/auth/otp/resend'
+          ? challenge()!.purpose
+          : target === '/auth/password/forgot'
+            ? 'password'
+            : target === '/auth/signup'
+              ? 'signup'
+              : 'login';
+      jar.set(
+        'currencyai_challenge',
+        JSON.stringify({
+          ...c,
+          purpose,
+          expiresAt: Date.now() + c.expiresInSeconds * 1000,
+          resendAt: Date.now() + c.resendAvailableInSeconds * 1000,
+        }),
+        { ...options, maxAge: c.expiresInSeconds },
+      );
+      return respond(c);
+    }
+    if (target === '/auth/password/verify-otp') {
+      if (typeof value.resetToken !== 'string') return respond({ code: 'API_UNAVAILABLE' }, 502);
+      jar.set('currencyai_reset', value.resetToken, { ...options, maxAge: 300 });
+      jar.delete('currencyai_challenge');
+      return respond({ reset: true });
+    }
+    if (typeof value.token === 'string') {
+      jar.set('currencyai_session', value.token, { ...options, maxAge: 7 * 86400 });
+      jar.delete('currencyai_challenge');
+      return respond({ user: value.user });
+    }
+    if (target === '/auth/password/reset') jar.delete('currencyai_reset');
+    return respond(value);
+  } catch {
+    return respond({ code: 'API_UNAVAILABLE' }, 503);
+  }
+}

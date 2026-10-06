@@ -1,0 +1,48 @@
+import type { Metadata, Viewport } from 'next';
+import './globals.css';
+import { Providers } from '@/components/Providers';
+import { Navbar, Footer } from '@/components/Chrome';
+const url = process.env.SITE_URL || 'http://localhost:3000';
+export const metadata: Metadata = {
+  metadataBase: new URL(url),
+  title: {
+    default: 'CurrencyAI — AI-Powered Indian Currency Recognition',
+    template: '%s · CurrencyAI',
+  },
+  description:
+    'Recognize Indian currency with accessible AI assistance, voice guidance and visible consistency analysis.',
+  applicationName: 'CurrencyAI',
+  manifest: '/manifest.webmanifest',
+  appleWebApp: { capable: true, statusBarStyle: 'black-translucent', title: 'CurrencyAI' },
+  icons: { icon: '/icon.svg', apple: '/apple-touch-icon.png' },
+  openGraph: {
+    title: 'CurrencyAI — Scan. Identify. Hear the result.',
+    description: 'AI-powered Indian currency recognition & assistance.',
+    images: ['/social.png'],
+  },
+  robots: { index: true, follow: true },
+};
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: '#07110e',
+};
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body>
+        <Providers>
+          <a href="#main" className="skip-link">
+            Skip to content
+          </a>
+          <Navbar />
+          <main id="main" tabIndex={-1}>
+            {children}
+          </main>
+          <Footer />
+        </Providers>
+      </body>
+    </html>
+  );
+}

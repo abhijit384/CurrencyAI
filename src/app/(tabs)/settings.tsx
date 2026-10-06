@@ -1,8 +1,39 @@
-import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
-import { GlassPanel, Screen } from '@/components/ui';
-import { useSettings, type AppSettings } from '@/contexts/SettingsContext';
-import type { Language } from '@/i18n/translations';
-import { colors, spacing } from '@/theme';
-const toggles: [keyof AppSettings, string][] = [['voiceGuidance', 'Voice guidance'], ['haptics', 'Haptics'], ['highContrast', 'High contrast'], ['largeText', 'Large text'], ['extraLargeControls', 'Extra large controls'], ['reducedMotion', 'Reduced motion'], ['autoCapture', 'Auto capture (Level 2)'], ['autoReadResults', 'Automatic result reading']];
-export default function Settings() { const { settings, update } = useSettings(); return <Screen><ScrollView contentContainerStyle={styles.content}><GlassPanel><Text style={styles.heading}>Accessibility</Text>{toggles.map(([key, label]) => <View key={key} style={styles.row}><Text style={styles.label}>{label}</Text><Switch accessibilityLabel={label} value={Boolean(settings[key])} onValueChange={(value) => update({ [key]: value })} /></View>)}</GlassPanel><GlassPanel><Text style={styles.heading}>Language</Text><View style={styles.languages}>{(['en', 'hi', 'bn'] as Language[]).map((language) => <Text accessibilityRole="button" key={language} onPress={() => update({ language })} style={[styles.language, settings.language === language && styles.selected]}>{language === 'en' ? 'English' : language === 'hi' ? 'हिन्दी' : 'বাংলা'}</Text>)}</View></GlassPanel><GlassPanel><Text style={styles.heading}>Recognition</Text><Text style={styles.note}>On-device model: awaiting trained TFLite asset{`\n`}OCR: compatibility-gated{`\n`}Gemini: server-side optional</Text></GlassPanel></ScrollView></Screen>; }
-const styles = StyleSheet.create({ content: { gap: spacing.md, paddingBottom: spacing.xl }, heading: { color: colors.text, fontSize: 22, fontWeight: '900', marginBottom: spacing.md }, row: { minHeight: 54, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, label: { color: colors.text, fontSize: 17, flex: 1 }, languages: { gap: spacing.sm }, language: { color: colors.textMuted, minHeight: 48, padding: 13, borderRadius: 12, borderWidth: 1, borderColor: colors.border }, selected: { color: colors.text, borderColor: colors.emerald, backgroundColor: colors.surfaceStrong }, note: { color: colors.textMuted, fontSize: 16, lineHeight: 25 } });
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { DepthButton, Screen } from '@/components/ui';
+import { AccessibilityPreferences } from '@/accessibility/AccessibilityPreferences';
+import { useScreenVoice } from '@/accessibility/VoiceGuidanceProvider';
+import { voiceStrings } from '@/accessibility/voiceStrings';
+import { useSettings } from '@/contexts/SettingsContext';
+import { colors } from '@/theme';
+export default function Settings() {
+  const voice = useScreenVoice('settings', voiceStrings.settings);
+  const { settings, update } = useSettings();
+  return (
+    <Screen>
+      <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
+        <AccessibilityPreferences voice={voice} />
+        <Text accessibilityRole="header" style={styles.heading}>
+          Interface and voice language
+        </Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {(['en', 'hi', 'bn'] as const).map((language) => (
+            <DepthButton
+              key={language}
+              style={{ flexGrow: 1 }}
+              accessibilityLabel={
+                language === 'en' ? 'English' : language === 'hi' ? 'Hindi' : 'Bengali'
+              }
+              accessibilityState={{ selected: settings.language === language }}
+              onPress={() => update({ language })}
+            >
+              {language === 'en' ? 'English' : language === 'hi' ? 'Hindi' : 'Bengali'}
+            </DepthButton>
+          ))}
+        </View>
+      </ScrollView>
+    </Screen>
+  );
+}
+const styles = StyleSheet.create({
+  heading: { color: colors.text, fontSize: 20, fontWeight: '800', marginVertical: 12 },
+});
