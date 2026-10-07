@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { api, ApiError } from '@/services/api';
 import { useAuth } from '@/components/Providers';
 import { Loading } from '@/components/States';
+import { exchangeOAuthCodeOnce } from '@/lib/oauthExchangeGuard';
 
 const safeErrors: Record<string, string> = {
   ACCOUNT_LINK_REQUIRED: 'An account already exists with this email. Sign in with your existing CurrencyAI email account. Provider linking is not available yet.',
@@ -22,8 +23,9 @@ function OAuthCallbackContent() {
   const { refresh } = useAuth();
   const [message, setMessage] = useState('Finishing your secure sign-in…');
   const [error, setError] = useState('');
-  const code = params.get('code');
-  const errorCode = params.get('error');
+  const [callback] = useState(() => ({ code: params.get('code'), errorCode: params.get('error') }));
+  const code = callback.code;
+  const errorCode = callback.errorCode;
   const callbackError = errorCode
     ? safeErrors[errorCode] ?? 'Sign-in could not be completed. Try again or continue with email.'
     : !code || code.length > 256
@@ -33,7 +35,7 @@ function OAuthCallbackContent() {
     window.history.replaceState({}, '', '/auth/oauth/callback');
     if (callbackError || !code) return;
     let active = true;
-    void api.oauthExchange(code).then(async (result) => {
+    void exchangeOAuthCodeOnce(code, () => api.oauthExchange(code)).then(async (result) => {
       if (!active) return;
       await refresh();
       router.replace(result.firstLogin ? '/settings/accessibility?welcome=1' : '/dashboard');

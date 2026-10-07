@@ -2,7 +2,7 @@ import { createHash, createPublicKey, randomBytes, verify as verifySignature } f
 import { env } from '../config/env.js';
 import { database } from '../config/database.js';
 import { userRepository, type UserRow } from '../repositories/userRepository.js';
-import { oauthRepository, type OAuthClient, type OAuthProvider } from '../repositories/oauthRepository.js';
+import { oauthRepository, OAUTH_GRANT_TTL_MS, hashOAuthValue, type OAuthClient, type OAuthProvider } from '../repositories/oauthRepository.js';
 import { authService } from './authService.js';
 
 const GOOGLE_REDIRECT = 'https://currencyai-5lac.onrender.com/auth/oauth/google/callback';
@@ -127,16 +127,62 @@ export const oauthService = {
     }
   },
   async exchange(code: string, client: OAuthClient) {
-    const grant = await oauthRepository.consumeGrant(code, client);
-    if (!grant) fail('OAUTH_EXCHANGE_INVALID');
-    const user = await userRepository.findById(grant.user_id);
-    if (!user) fail('OAUTH_EXCHANGE_INVALID');
-    return { user: authService.publicUser(user), token: authService.issueToken(user), firstLogin: Boolean(grant.first_login) };
+    const attempt = nextExchangeAttempt(hashOAuthValue(code));
+    let outcome = 'invalid';
+    let provider: OAuthProvider | 'unknown' = 'unknown';
+    let grantAgeMs: number | null = null;
+    try {
+      const session = await database.transaction(async () => {
+        const result = await oauthRepository.consumeGrantDetailed(code, client);
+        outcome = result.status;
+        if (result.status !== 'success') {
+          if (result.status === 'client_mismatch' || result.status === 'consumed' || result.status === 'expired') {
+            provider = result.provider;
+            grantAgeMs = Math.max(0, Date.now() - result.createdAt);
+          }
+          return undefined;
+        }
+        provider = result.grant.provider;
+        grantAgeMs = Math.max(0, Date.now() - result.grant.created_at);
+        const user = await userRepository.findById(result.grant.user_id);
+        if (!user) fail('OAUTH_EXCHANGE_INVALID');
+        const issued = {
+          user: authService.publicUser(user),
+          token: authService.issueToken(user),
+          firstLogin: Boolean(result.grant.first_login),
+        };
+        outcome = 'success';
+        return issued;
+      });
+      if (!session) {
+        fail('OAUTH_EXCHANGE_INVALID');
+      }
+      console.info('[CurrencyAI OAuth] exchange', { provider, client, grantAgeMs, exchangeAttempt: attempt, outcome: 'success' });
+      return session;
+    } catch (error) {
+      if ((error as { code?: string }).code === 'OAUTH_EXCHANGE_INVALID') {
+        if (outcome === 'success') outcome = 'session_failure';
+        console.info('[CurrencyAI OAuth] exchange', { provider, client, grantAgeMs, exchangeAttempt: attempt, outcome });
+        throw error;
+      }
+      // Any session/database failure rolls the grant consumption back with this transaction.
+      console.info('[CurrencyAI OAuth] exchange', { provider, client, grantAgeMs, exchangeAttempt: attempt, outcome: 'internal_failure' });
+      throw error;
+    }
   },
 };
 
+const exchangeAttempts = new Map<string, { count: number; seenAt: number }>();
+function nextExchangeAttempt(hash: string) {
+  const now = Date.now();
+  for (const [key, value] of exchangeAttempts) if (now - value.seenAt > OAUTH_GRANT_TTL_MS * 2) exchangeAttempts.delete(key);
+  const count = (exchangeAttempts.get(hash)?.count ?? 0) + 1;
+  exchangeAttempts.set(hash, { count, seenAt: now });
+  return count;
+}
+
 async function databaseIdentityLogin(provider: OAuthProvider, identity: { sub: string; email: string; name: string; emailVerified: true }, client: OAuthClient) {
-  return database.transaction(async () => {
+  const result = await database.transaction(async () => {
     const linked = await oauthRepository.findIdentity(provider, identity.sub);
     let user: UserRow | undefined;
     let firstLogin = false;
@@ -158,7 +204,9 @@ async function databaseIdentityLogin(provider: OAuthProvider, identity: { sub: s
       }
     }
     if (!user) fail('OAUTH_IDENTITY_INVALID');
-    const grant = await oauthRepository.createGrant(user.id, client, firstLogin);
+    const grant = await oauthRepository.createGrant(user.id, client, firstLogin, provider);
     return { redirectUri: client === 'web' ? WEB_CALLBACK : MOBILE_CALLBACK, code: grant };
   });
+  console.info('[CurrencyAI OAuth] grant created', { provider, client, ttlMs: OAUTH_GRANT_TTL_MS });
+  return result;
 }

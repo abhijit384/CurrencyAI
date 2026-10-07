@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { database, db } from '../src/config/database.js';
-import { oauthRepository } from '../src/repositories/oauthRepository.js';
+import { oauthRepository, OAUTH_GRANT_TTL_MS, hashOAuthValue } from '../src/repositories/oauthRepository.js';
 import { userRepository } from '../src/repositories/userRepository.js';
 import { authService } from '../src/services/authService.js';
 import { oauthService } from '../src/services/oauthService.js';
@@ -54,6 +54,38 @@ async function startGoogle(identity: { sub: string; email: string; nonce?: strin
   });
   return oauthService.callback('google', state, 'provider-authorization-code');
 }
+async function startMicrosoft(identity: { sub: string; email: string }) {
+  const tid = '00112233-4455-6677-8899-aabbccddeeff';
+  const issuer = `https://login.microsoftonline.com/${tid}/v2.0`;
+  const tokenEndpoint = 'https://login.microsoftonline.com/common/oauth2/v2.0/token';
+  const jwksUri = 'https://login.microsoftonline.com/common/discovery/v2.0/keys';
+  Object.assign(env, {
+    MICROSOFT_OAUTH_CLIENT_ID: 'currencyai-test-microsoft-client',
+    MICROSOFT_OAUTH_CLIENT_SECRET: 'test-secret-only',
+    MICROSOFT_OAUTH_TENANT: 'common',
+    MICROSOFT_OAUTH_REDIRECT_URI: 'https://currencyai-5lac.onrender.com/auth/oauth/microsoft/callback',
+  });
+  const discovery = {
+    issuer, authorization_endpoint: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
+    token_endpoint: tokenEndpoint, jwks_uri: jwksUri,
+  };
+  const authorize = new URL(await oauthService.start('microsoft', 'web'));
+  const state = authorize.searchParams.get('state')!;
+  const saved = await database.get<{ nonce: string }>('SELECT nonce FROM oauth_states WHERE state_hash = ?', hashOAuthValue(state));
+  const token = idToken({
+    iss: issuer, aud: 'currencyai-test-microsoft-client', exp: Math.floor(Date.now() / 1000) + 300,
+    iat: Math.floor(Date.now() / 1000), nonce: saved!.nonce, tid, sub: identity.sub,
+    email: identity.email, email_verified: true, name: 'Microsoft OAuth Test User',
+  });
+  vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
+    const url = String(input);
+    if (url.includes('.well-known/openid-configuration')) return Response.json(discovery);
+    if (url === tokenEndpoint) return Response.json({ id_token: token });
+    if (url === jwksUri) return Response.json({ keys: [{ ...exportedJwk, kid: 'currencyai-test-key', alg: 'RS256', use: 'sig' }] });
+    return new Response('{}', { status: 404 });
+  }));
+  return oauthService.callback('microsoft', state, 'provider-authorization-code');
+}
 
 describe('server-mediated OAuth storage and exchange', () => {
   beforeEach(() => {
@@ -94,6 +126,40 @@ describe('server-mediated OAuth storage and exchange', () => {
     await expect(oauthService.exchange(code, 'mobile')).rejects.toMatchObject({ code: 'OAUTH_EXCHANGE_INVALID' });
   });
 
+  it('stores provider and a five-minute expiry for web/mobile-bound grants', async () => {
+    const user = await userRepository.create('OAuth User', 'grant-ttl@example.test', 'provider-only-no-password', true);
+    const before = Date.now();
+    const code = await oauthRepository.createGrant(user.id, 'web', false, 'microsoft');
+    const row = await database.get<{ provider: string; client: string; created_at: number; expires_at: number }>(
+      'SELECT provider,client,created_at,expires_at FROM oauth_login_grants WHERE code_hash = ?', hashOAuthValue(code),
+    );
+    expect(row?.provider).toBe('microsoft');
+    expect(row?.client).toBe('web');
+    expect(row?.created_at).toBeGreaterThanOrEqual(before);
+    expect(row?.expires_at! - row?.created_at!).toBe(OAUTH_GRANT_TTL_MS);
+    expect(row?.expires_at! - Date.now()).toBeGreaterThan(0);
+  });
+
+  it('allows only one successful concurrent grant exchange', async () => {
+    const user = await userRepository.create('OAuth User', 'grant-race@example.test', 'provider-only-no-password', true);
+    const code = await oauthRepository.createGrant(user.id, 'web', false, 'google');
+    const results = await Promise.allSettled([
+      oauthService.exchange(code, 'web'),
+      oauthService.exchange(code, 'web'),
+    ]);
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1);
+  });
+
+  it('rolls grant consumption back when session creation fails internally', async () => {
+    const user = await userRepository.create('OAuth User', 'grant-rollback@example.test', 'provider-only-no-password', true);
+    const code = await oauthRepository.createGrant(user.id, 'mobile', true, 'google');
+    const findUser = vi.spyOn(userRepository, 'findById').mockRejectedValueOnce(new Error('temporary user lookup failure'));
+    await expect(oauthService.exchange(code, 'mobile')).rejects.toThrow('temporary user lookup failure');
+    findUser.mockRestore();
+    await expect(oauthService.exchange(code, 'mobile')).resolves.toMatchObject({ user: { id: user.id }, firstLogin: true });
+  });
+
   it('rejects expired grants', async () => {
     const user = await userRepository.create('OAuth User', 'expired-user@example.test', 'provider-only-no-password', true);
     const code = await oauthRepository.createGrant(user.id, 'web', false);
@@ -117,6 +183,17 @@ describe('server-mediated OAuth storage and exchange', () => {
     expect(returningSession.firstLogin).toBe(false);
     expect(returningSession.user.id).toBe(firstSession.user.id);
     expect(Object.keys(returningSession).sort()).toEqual(['firstLogin', 'token', 'user']);
+  });
+
+  it('keeps Microsoft callback grants provider-bound and exchangeable', async () => {
+    const callback = await startMicrosoft({ sub: 'microsoft-subject-1', email: 'microsoft@example.test' });
+    const hash = hashOAuthValue(callback.code);
+    expect(await database.get<{ provider: string; client: string }>(
+      'SELECT provider,client FROM oauth_login_grants WHERE code_hash = ?', hash,
+    )).toEqual({ provider: 'microsoft', client: 'web' });
+    await expect(oauthService.exchange(callback.code, 'web')).resolves.toMatchObject({
+      user: { email: 'microsoft@example.test' }, firstLogin: true,
+    });
   });
 
   it('rejects invalid provider audience and refuses implicit email account merging', async () => {

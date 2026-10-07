@@ -62,8 +62,11 @@ CREATE TABLE IF NOT EXISTS oauth_states (
 CREATE TABLE IF NOT EXISTS oauth_login_grants (
   code_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   client TEXT NOT NULL CHECK(client IN ('web','mobile')), first_login INTEGER NOT NULL DEFAULT 0,
-  expires_at BIGINT NOT NULL, consumed_at BIGINT
-);`;
+  provider TEXT NOT NULL DEFAULT 'google' CHECK(provider IN ('google','microsoft')),
+  created_at BIGINT NOT NULL DEFAULT 0, expires_at BIGINT NOT NULL, consumed_at BIGINT
+);
+ALTER TABLE oauth_login_grants ADD COLUMN IF NOT EXISTS provider TEXT NOT NULL DEFAULT 'google' CHECK(provider IN ('google','microsoft'));
+ALTER TABLE oauth_login_grants ADD COLUMN IF NOT EXISTS created_at BIGINT NOT NULL DEFAULT 0;`;
 /** Additive, transactional initialization. Never drops tables or overwrites user data. */
 export async function migratePostgres(pool: Pool) {
   const client = await pool.connect();
