@@ -1,9 +1,14 @@
+import { logAiSchemaDiagnostic, logAiSchemaValid } from './aiSchemaDiagnostics.js';
 import { guardNumeralMismatch } from './numeralMismatchSafety.js';
 import { z } from 'zod';
 import { SPECIMEN_CLASSIFICATION_RULE } from './specimenEvidence.js';
 import { logGeminiFailure } from './geminiFailure.js';
+import { getActiveSecurityProvider, getActiveSecurityModel } from '../config/env.js';
 import { normalizeDenominationSecurityJson } from './geminiResponseBoundary.js';
-import { denominationOutputSchema, securityAssessmentSubSchema } from '../validators/denominationAssessment.js';
+import {
+  denominationOutputSchema,
+  securityAssessmentSubSchema,
+} from '../validators/denominationAssessment.js';
 import type { denominationInputSchema } from '../validators/denomination.js';
 import {
   requestStructuredEvidence,
@@ -17,6 +22,21 @@ function requireDocumentType(schema: unknown): unknown {
   if (!schema || typeof schema !== 'object') return schema;
   const value = schema as Record<string, unknown>;
   const properties = value.properties as Record<string, unknown> | undefined;
+  if (
+    properties?.denomination &&
+    properties.confidence &&
+    properties.visibleNumeral &&
+    properties.evidence
+  )
+    value.required = [
+      ...new Set([
+        ...(Array.isArray(value.required) ? value.required : []),
+        'denomination',
+        'confidence',
+        'visibleNumeral',
+        'evidence',
+      ]),
+    ];
   if (properties?.assessment && properties.documentType)
     value.required = [
       ...new Set([...(Array.isArray(value.required) ? value.required : []), 'documentType']),
@@ -37,7 +57,12 @@ export async function analyzeDenominationEvidence(
   signal?: AbortSignal,
   options?: GeminiRequestOptions,
 ) {
-  trace = { ...trace, operation: 'denomination' };
+  trace = {
+    ...trace,
+    operation: 'denomination',
+    provider: getActiveSecurityProvider(),
+    model: getActiveSecurityModel(),
+  };
   const started = Date.now();
   let transportFailure: EvidenceFailure | undefined;
   const output = await requestStructuredEvidence(
@@ -60,7 +85,7 @@ export async function analyzeDenominationEvidence(
     signal,
     options,
   );
-  const normalized = normalizeDenominationSecurityJson(output);
+  const normalized = normalizeDenominationSecurityJson(output, getActiveSecurityProvider());
   if (normalized && typeof normalized === 'object' && !Array.isArray(normalized)) {
     const value = normalized as Record<string, unknown>;
     for (const holder of [value, value.denominationAssessment]) {
@@ -70,13 +95,29 @@ export async function analyzeDenominationEvidence(
       if (
         record.securityAssessment !== undefined &&
         !securityAssessmentSubSchema.safeParse(record.securityAssessment).success
-      )
+      ) {
+        const rejected = securityAssessmentSubSchema.safeParse(record.securityAssessment);
+        if (!rejected.success)
+          logAiSchemaDiagnostic(
+            trace,
+            output,
+            record.securityAssessment,
+            rejected.error.issues,
+            'optional_security_rejected',
+          );
         delete record.securityAssessment;
+      }
     }
   }
   const parsed = denominationOutputSchema.safeParse(normalized);
   if (parsed.success) {
-    const established = input.ocr?.denominationEvidence?.primaryDenomination ??
+    logAiSchemaValid({
+      ...trace,
+      provider: getActiveSecurityProvider(),
+      model: getActiveSecurityModel(),
+    });
+    const established =
+      input.ocr?.denominationEvidence?.primaryDenomination ??
       (Number([...input.predictions].sort((a, b) => b.score - a.score)[0]?.className || 0) || null);
     for (const holder of [parsed.data, parsed.data.denominationAssessment]) {
       if (holder.securityAssessment) {
@@ -84,9 +125,11 @@ export async function analyzeDenominationEvidence(
         holder.securityAssessment = guardNumeralMismatch(original, established, input.ocr);
         if (holder.securityAssessment.assessment !== original.assessment)
           console.info('[CurrencyAI Security Safety]', {
-            scanId: trace.scanId, operation: 'denomination',
+            scanId: trace.scanId,
+            operation: 'denomination',
             category: 'UNSUPPORTED_NUMERAL_CONTRADICTION',
-            denomination: established, assessment: holder.securityAssessment.assessment,
+            denomination: established,
+            assessment: holder.securityAssessment.assessment,
           });
       }
       const security = holder.securityAssessment;
@@ -102,7 +145,15 @@ export async function analyzeDenominationEvidence(
   if (!parsed.success) {
     const category = transportFailure ?? 'GEMINI_SCHEMA_ERROR';
     onFailure?.(category);
-    if (output !== null) logGeminiFailure(trace, category, 200, false, Date.now() - started);
+    if (output !== null) {
+      logGeminiFailure(trace, category, 200, false, Date.now() - started);
+      logAiSchemaDiagnostic(
+        { ...trace, provider: getActiveSecurityProvider(), model: getActiveSecurityModel() },
+        output,
+        normalized,
+        parsed.error.issues,
+      );
+    }
   }
   if (process.env.NODE_ENV === 'development') {
     if (parsed.success) {
@@ -113,11 +164,6 @@ export async function analyzeDenominationEvidence(
           parsed.data.denominationAssessment.detected,
         confidence: parsed.data.denominationAssessment.confidence,
         securityAssessment: parsed.data.securityAssessment?.assessment,
-      });
-    } else if (output) {
-      console.warn('[CurrencyAI Gemini Server] structured-result-invalid', {
-        ...trace,
-        issues: parsed.error?.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
       });
     }
   }

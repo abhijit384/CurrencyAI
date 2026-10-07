@@ -1,3 +1,4 @@
+import { logAiExtraction, logAiExtractionFailure } from '../aiSchemaDiagnostics.js';
 import { env } from '../../config/env.js';
 import {
   classifyGeminiProviderFailure,
@@ -59,7 +60,12 @@ export class OpenRouterSecurityProvider {
 
   async requestStructuredEvidence(req: VisionProviderRequest): Promise<unknown | null> {
     const started = Date.now();
-    const trace = req.trace ?? {};
+    const model = env.OPENROUTER_MODEL ?? 'google/gemini-3.6-flash';
+    const trace = {
+      ...req.trace,
+      provider: 'openrouter' as const,
+      model,
+    };
     const timeoutMs = req.generationTimeoutMs ?? 25_000;
     const retryDelayMs = Number.isFinite(req.options?.retryDelayMs)
       ? Math.min(5000, Math.max(350, req.options!.retryDelayMs!))
@@ -96,17 +102,17 @@ export class OpenRouterSecurityProvider {
     };
 
     if (!env.OPENROUTER_API_KEY) return fail('GEMINI_CONFIGURATION_ERROR');
-    const model = env.OPENROUTER_MODEL ?? 'google/gemini-3.6-flash';
 
     const headers: Record<string, string> = {
-      'Authorization': `Bearer ${env.OPENROUTER_API_KEY}`,
+      Authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
       'Content-Type': 'application/json',
       'HTTP-Referer': 'https://currency-ai-six.vercel.app',
       'X-Title': 'CurrencyAI',
     };
 
-    const body = JSON.stringify({
+    const buildPayload = (useJsonSchema: boolean) => ({
       model,
+      provider: { require_parameters: true },
       messages: [
         {
           role: 'system',
@@ -124,8 +130,21 @@ export class OpenRouterSecurityProvider {
         },
       ],
       temperature: 0,
-      max_tokens: req.options?.maxOutputTokens ?? 2048,
-      response_format: { type: 'json_object' },
+      max_tokens: Math.min(1500, req.options?.maxOutputTokens ?? 1500),
+      response_format:
+        useJsonSchema && req.responseJsonSchema
+          ? {
+              type: 'json_schema',
+              json_schema: {
+                name:
+                  req.trace?.operation === 'security'
+                    ? 'security_evidence'
+                    : 'denomination_evidence',
+                strict: true,
+                schema: req.responseJsonSchema,
+              },
+            }
+          : { type: 'json_object' },
     });
 
     const recordRequest = createGeminiRequestRecorder(trace);
@@ -165,16 +184,16 @@ export class OpenRouterSecurityProvider {
       imageCount: req.images.length,
     });
 
+    const useJsonSchema = Boolean(req.responseJsonSchema);
+
     for (let attempt = 0; attempt < 2; attempt++) {
       let httpStatus: number | null = null;
       try {
         req.signal?.throwIfAborted();
-        const response = await timedFetch(
-          endpoint,
-          { method: 'POST', headers, body },
-          timeoutMs,
-        );
+        const body = JSON.stringify(buildPayload(useJsonSchema));
+        const response = await timedFetch(endpoint, { method: 'POST', headers, body }, timeoutMs);
         httpStatus = response.status;
+
         await checkHttp(response, readText);
         req.signal?.throwIfAborted();
 
@@ -183,11 +202,65 @@ export class OpenRouterSecurityProvider {
         let parsed: unknown;
         try {
           const result = JSON.parse(responseText) as {
-            choices?: { message?: { content?: string } }[];
+            choices?: {
+              message?: {
+                content?: unknown;
+              };
+            }[];
           };
-          const content = result.choices?.[0]?.message?.content;
-          if (!content) throw new TransportFailure('GEMINI_INVALID_RESPONSE', httpStatus);
-          parsed = parseGeminiJson(content);
+          if (!result || typeof result !== 'object' || Array.isArray(result))
+            throw new TransportFailure('GEMINI_INVALID_RESPONSE', httpStatus);
+          const choice = result.choices?.[0] as
+            | {
+                message?: { content?: unknown; parsed?: unknown; refusal?: unknown };
+                finish_reason?: string;
+              }
+            | undefined;
+          if (
+            choice?.message?.refusal ||
+            (choice?.finish_reason && choice.finish_reason !== 'stop')
+          )
+            throw new TransportFailure('GEMINI_INVALID_RESPONSE', httpStatus);
+          const rawContent = choice?.message?.content ?? choice?.message?.parsed;
+          if (rawContent === undefined || rawContent === null) {
+            throw new TransportFailure('GEMINI_INVALID_RESPONSE', httpStatus);
+          }
+
+          let contentStr: string;
+          if (typeof rawContent === 'string') {
+            contentStr = rawContent;
+          } else if (Array.isArray(rawContent)) {
+            contentStr = rawContent
+              .map((p) => {
+                if (typeof p === 'string') return p;
+                if (p && typeof p === 'object' && p.type === 'text' && typeof p.text === 'string')
+                  return p.text;
+                throw new TransportFailure('GEMINI_INVALID_RESPONSE', httpStatus);
+              })
+              .join('');
+          } else if (typeof rawContent === 'object') {
+            parsed = rawContent;
+            contentStr = '';
+          } else {
+            throw new TransportFailure('GEMINI_INVALID_RESPONSE', httpStatus);
+          }
+
+          if (parsed === undefined) {
+            parsed = parseGeminiJson(contentStr);
+          }
+          logAiExtraction(
+            trace,
+            parsed,
+            Array.isArray(rawContent)
+              ? 'content:array'
+              : typeof rawContent === 'string'
+                ? 'content:string'
+                : 'structured:object',
+            typeof rawContent === 'string' && /^\s*```/.test(rawContent),
+          );
+        } catch (error) {
+          logAiExtractionFailure(trace);
+          throw error;
         } finally {
           parseMs += Date.now() - parseStart;
         }

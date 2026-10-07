@@ -1,5 +1,11 @@
+import { logAiSchemaDiagnostic, logAiSchemaValid } from './aiSchemaDiagnostics.js';
 import { guardNumeralMismatch } from './numeralMismatchSafety.js';
-import { env, getGeminiSecurityModel } from '../config/env.js';
+import {
+  env,
+  getGeminiSecurityModel,
+  getActiveSecurityProvider,
+  getActiveSecurityModel,
+} from '../config/env.js';
 import { SPECIMEN_CLASSIFICATION_RULE, reliableSpecimenOCR } from './specimenEvidence.js';
 import { z } from 'zod';
 import { normalizeGeminiSecurityJson } from './geminiResponseBoundary.js';
@@ -36,7 +42,12 @@ export async function analyzeVisualSecurity(
   signal?: AbortSignal,
   onTiming?: (timing: GeminiTransportTiming) => void,
 ) {
-  trace = { ...trace, operation: 'security' };
+  trace = {
+    ...trace,
+    operation: 'security',
+    provider: getActiveSecurityProvider(),
+    model: getActiveSecurityModel(),
+  };
   const model = getGeminiSecurityModel();
   const started = Date.now();
   if (reliableSpecimenOCR(input.ocr)) {
@@ -134,12 +145,15 @@ export async function analyzeVisualSecurity(
     const normalized = normalizeGeminiSecurityJson(output);
     documentTypeSchema.parse((normalized as Record<string, unknown> | null)?.documentType);
     const validated = parseSecurityOutput(normalized);
+    logAiSchemaValid({ ...trace, provider: getActiveSecurityProvider(), model });
     const parsed = guardNumeralMismatch(validated, Number(input.denomination), input.ocr);
     if (parsed.securityAssessment !== validated.securityAssessment)
       console.info('[CurrencyAI Security Safety]', {
-        scanId: trace.scanId, operation: 'security',
+        scanId: trace.scanId,
+        operation: 'security',
         category: 'UNSUPPORTED_NUMERAL_CONTRADICTION',
-        denomination: Number(input.denomination), assessment: parsed.securityAssessment,
+        denomination: Number(input.denomination),
+        assessment: parsed.securityAssessment,
       });
     reportTiming(Date.now() - parseStarted);
     logSecurityEvidence(trace, parsed);
@@ -157,14 +171,17 @@ export async function analyzeVisualSecurity(
       confidence: parsed.confidence ?? 'HIGH',
     });
     return parsed;
-  } catch {
+  } catch (err) {
     reportTiming(Date.now() - parseStarted);
     onFailure?.('GEMINI_SCHEMA_ERROR');
     logGeminiFailure(trace, 'GEMINI_SCHEMA_ERROR', 200, false, Date.now() - started);
-    console.warn('[CurrencyAI Security Server] schema-validation-failed', {
-      ...trace,
-      category: 'GEMINI_SCHEMA_ERROR',
-    });
+    if (err instanceof z.ZodError)
+      logAiSchemaDiagnostic(
+        { ...trace, provider: getActiveSecurityProvider(), model },
+        output,
+        normalizeGeminiSecurityJson(output),
+        err.issues,
+      );
     return null;
   }
 }

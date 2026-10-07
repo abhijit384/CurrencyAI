@@ -8,6 +8,7 @@ export type WebStatus = 'REAL' | 'FAKE' | 'SPECIMEN' | 'UNABLE_TO_VERIFY' | 'INV
 export interface WebScanResult {
   scanId: string;
   denomination: number | null;
+  unsupported_2000?: boolean;
   status: WebStatus;
   reasons: string[];
   limitations: string[];
@@ -42,7 +43,9 @@ export async function scanWebImage(
   const output = await trackGeminiOperation(() =>
     analyzeDenominationEvidence(
       { front, predictions: [], ocr: null, quality: unknownQuality },
-      (reason) => { failure = reason as GeminiFailureCategory; },
+      (reason) => {
+        failure = reason as GeminiFailureCategory;
+      },
       { scanId, operation: 'denomination' },
       signal,
       { retryDelayMs: 2000 },
@@ -51,26 +54,31 @@ export async function scanWebImage(
   if (signal.aborted) throw new Error('WEB_SCAN_CANCELLED');
   if (!output) {
     const messages: Partial<Record<GeminiFailureCategory, string>> = {
-      GEMINI_TEMPORARILY_UNAVAILABLE: 'Gemini is temporarily busy. Your note was not assessed. Please try again shortly.',
-      GEMINI_QUOTA_EXHAUSTED: 'The analysis provider quota is exhausted. Your note was not assessed. Please try again after the quota resets.',
-      GEMINI_RATE_LIMITED: 'The analysis provider is receiving too many requests. Please wait before scanning again.',
+      GEMINI_TEMPORARILY_UNAVAILABLE:
+        'Gemini is temporarily busy. Your note was not assessed. Please try again shortly.',
+      GEMINI_QUOTA_EXHAUSTED:
+        'The analysis provider quota is exhausted. Your note was not assessed. Please try again after the quota resets.',
+      GEMINI_RATE_LIMITED:
+        'The analysis provider is receiving too many requests. Please wait before scanning again.',
       GEMINI_TIMEOUT: 'The analysis provider did not respond in time. Please try again.',
-      GEMINI_NETWORK_ERROR: 'The server could not connect to the analysis provider. Please try again shortly.',
-      GEMINI_AUTH_ERROR: 'The analysis provider rejected the server API credentials. Please contact support.',
+      GEMINI_NETWORK_ERROR:
+        'The server could not connect to the analysis provider. Please try again shortly.',
+      GEMINI_AUTH_ERROR:
+        'The analysis provider rejected the server API credentials. Please contact support.',
     };
-    return { ...base, message: (failure && messages[failure]) || 'Analysis is unavailable. Please try again later.' };
+    return {
+      ...base,
+      message: (failure && messages[failure]) || 'Analysis is unavailable. Please try again later.',
+    };
   }
   const a = output.denominationAssessment;
   const value = a.denomination ?? a.detected ?? null;
-  if (
-    value === 2000 &&
-    a.confidence === 'HIGH' &&
-    a.visibleNumeral === '2000' &&
-    (a.evidence ?? a.visibleEvidence ?? []).length >= 2
-  )
+  // An explicit unsupported denomination can never enter supported-note security analysis.
+  if (value === 2000 || a.visibleNumeral === '2000')
     return {
       ...base,
       status: 'INVALID',
+      unsupported_2000: true,
       message: '₹2000 is unsupported by CurrencyAI.',
       reasons: ['₹2000 is not a supported normal denomination.'],
     };

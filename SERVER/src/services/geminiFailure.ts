@@ -11,10 +11,20 @@ export type GeminiFailureCategory =
   | 'GEMINI_REQUEST_VALIDATION_ERROR'
   | 'GEMINI_CONFIGURATION_ERROR'
   | 'GEMINI_CANCELLED';
+
+export type AiFailureCategory =
+  | GeminiFailureCategory
+  | 'AI_SCHEMA_ERROR'
+  | 'AI_PROVIDER_ERROR'
+  | 'AI_TIMEOUT'
+  | 'AI_CONFIGURATION_ERROR';
+
 export interface EvidenceTrace {
   scanId?: string;
   requestId?: string;
   operation?: 'denomination' | 'security';
+  provider?: 'openrouter' | 'gemini';
+  model?: string;
 }
 export function classifyGeminiHttp(status: number): GeminiFailureCategory {
   if (status === 429) return 'GEMINI_RATE_LIMITED';
@@ -144,15 +154,30 @@ export function logGeminiFailure(
   elapsedMs: number,
   retryCount = 0,
 ) {
-  console.warn(
-    category === 'GEMINI_QUOTA_EXHAUSTED' ? '[CurrencyAI Gemini]' : '[CurrencyAI Gemini] failure',
-    {
-      ...trace,
-      category,
-      httpStatus,
-      retryable,
-      elapsedMs,
-      retryCount,
-    },
-  );
+  const provider =
+    trace.provider ?? (process.env.AI_SECURITY_PROVIDER === 'openrouter' ? 'openrouter' : 'gemini');
+  const model =
+    trace.model ??
+    (provider === 'openrouter'
+      ? (process.env.OPENROUTER_MODEL ?? 'google/gemini-3.6-flash')
+      : (process.env.GEMINI_MODEL ?? 'gemini-3.6-flash'));
+  const prefix = provider === 'openrouter' ? '[CurrencyAI AI Provider]' : '[CurrencyAI Gemini]';
+  console.warn(category === 'GEMINI_QUOTA_EXHAUSTED' ? prefix : `${prefix} failure`, {
+    ...trace,
+    provider,
+    model,
+    category:
+      provider === 'openrouter'
+        ? category === 'GEMINI_SCHEMA_ERROR'
+          ? 'AI_SCHEMA_ERROR'
+          : category === 'GEMINI_TIMEOUT'
+            ? 'AI_TIMEOUT'
+            : 'AI_PROVIDER_ERROR'
+        : category,
+    ...(provider === 'openrouter' ? { compatibilityCode: category } : {}),
+    httpStatus,
+    retryable,
+    elapsedMs,
+    retryCount,
+  });
 }

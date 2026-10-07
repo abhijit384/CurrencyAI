@@ -1,0 +1,50 @@
+{
+  "denominationAssessment": {
+    "denomination": 500,
+    "detected": 500,
+    "confidence": "HIGH",
+    "visibleNumeral": "500",
+    "evidence": [
+      "Numeral â‚¹500 visible on the banknote",
+      "Red Fort motif with text RED FORT / à¤²à¤¾à¤² à¤•à¤¿à¤²à¤¾ visible",
+      "Language panel present on the reverse side"
+    ],
+    "visibleEvidence": [
+      "Numeral â‚¹500 visible on the banknote",
+      "Red Fort motif with text RED FORT / à¤²à¤¾à¤² à¤•à¤¿à¤²à¤¾ visible",
+      "Language panel present on the reverse side"
+    ],
+    "securityAssessment": {
+      "documentType": "NORMAL_BANKNOTE",
+      "assessment": "VISUALLY_CONSISTENT",
+      "confidence": "HIGH",
+      "observations": [
+        "Reverse layout of 500 Rupee banknote displaying Red Fort motif",
+        "Language panel visible with multi-language text",
+        "Denomination numeral â‚¹500 clearly visible"
+      ],
+      "suspiciousObservations": [],
+      "limitations": [
+        "Note is oriented upside down",
+        "Physical security features like UV ink and paper texture cannot be verified",
+        "Partial view of the note"
+      ]
+    }
+  },
+  "securityAssessment": {
+    "documentType": "NORMAL_BANKNOTE",
+    "assessment": "VISUALLY_CONSISTENT",
+    "confidence": "HIGH",
+    "observations": [
+      "Reverse layout of 500 Rupee banknote displaying Red Fort motif",
+      "Language panel visible with multi-language text",
+      "Denomination numeral â‚¹500 clearly visible"
+    ],
+    "suspiciousObservations": [],
+    "limitations": [
+      "Note is oriented upside down",
+      "Physical security features like UV ink and paper texture cannot be verified",
+      "Partial view of the note"
+    ]
+  }
+}
