@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { env } from '../config/env.js';
+import { env, getActiveSecurityProvider } from '../config/env.js';
 import { createGeminiRequestRecorder } from './geminiUsage.js';
 const schema = z.object({
   noteDetected: z.boolean(),
@@ -33,13 +33,66 @@ const schema = z.object({
     )
     .max(7),
 });
+
 export type GeminiEvidence = z.infer<typeof schema>;
 export const geminiService = {
-  configured: Boolean(env.GEMINI_API_KEY),
+  get configured(): boolean {
+    return Boolean(env.OPENROUTER_API_KEY || env.GEMINI_API_KEY);
+  },
   async analyze(imageBase64: string): Promise<GeminiEvidence | null> {
+    const provider = getActiveSecurityProvider();
+    if (provider === 'openrouter' && env.OPENROUTER_API_KEY) {
+      const endpoint = 'https://openrouter.ai/api/v1/chat/completions';
+      createGeminiRequestRecorder({ operation: 'denomination' })(endpoint);
+      const model = env.OPENROUTER_MODEL ?? 'google/gemini-3.6-flash';
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${env.OPENROUTER_API_KEY}`,
+          'Content-Type': 'application/json',
+          'HTTP-Referer': 'https://currency-ai-six.vercel.app',
+          'X-Title': 'CurrencyAI',
+        },
+        body: JSON.stringify({
+          model,
+          messages: [
+            {
+              role: 'system',
+              content:
+                'Analyze this image only as secondary visual evidence for an Indian banknote assistant. Never say real, fake, genuine, counterfeit, or verified. Assess only what this RGB photograph visibly establishes. Mark obscured, tactile, UV/IR, machine-readable, watermark, and security-thread properties NOT_ASSESSED unless genuinely visible. Check image quality, visible denomination, broad layout/portrait regions, severe print or color anomalies, and obvious screen/print reproduction artifacts. Treat any 2000 evidence as unsupported. Return only schema JSON.',
+            },
+            {
+              role: 'user',
+              content: [
+                {
+                  type: 'image_url',
+                  image_url: { url: `data:image/jpeg;base64,${imageBase64}` },
+                },
+              ],
+            },
+          ],
+          temperature: 0,
+          max_tokens: 1500,
+          response_format: { type: 'json_object' },
+        }),
+      });
+      if (!response.ok) return null;
+      const json = (await response.json()) as {
+        choices?: { message?: { content?: string } }[];
+      };
+      const text = json.choices?.[0]?.message?.content;
+      if (!text) return null;
+      try {
+        const parsed = schema.safeParse(JSON.parse(text));
+        return parsed.success ? parsed.data : null;
+      } catch {
+        return null;
+      }
+    }
     if (!env.GEMINI_API_KEY || !env.GEMINI_MODEL) return null;
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${env.GEMINI_MODEL}:generateContent`;
     createGeminiRequestRecorder({ operation: 'denomination' })(endpoint);
+
     const response = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },

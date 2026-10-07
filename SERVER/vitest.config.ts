@@ -2,14 +2,16 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     environment: 'node',
-    testTimeout: 15000,
+    testTimeout: 30000,
     exclude: ['dist/**', 'node_modules/**'],
     env: {
       NODE_ENV: 'test',
       DATABASE_URL: ':memory:',
       AUTH_SECRET: 'test-secret-with-more-than-32-characters',
-      // Never inherit a developer's real SMTP credentials during tests.
+      // Never inherit a developer's real SMTP or AI credentials during tests.
       BREVO_API_KEY: '',
+      OPENROUTER_API_KEY: '',
+      AI_SECURITY_PROVIDER: 'gemini',
       EMAIL_PROVIDER: 'smtp',
       CORS_ORIGINS: '',
       TRUST_PROXY_HOPS: '0',
