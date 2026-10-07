@@ -50,7 +50,7 @@ const input = { front, predictions: [], ocr: null, quality };
 const saved = { ...env };
 beforeEach(() => {
   env.AI_SECURITY_PROVIDER = 'openrouter';
-  env.OPENROUTER_MODEL = 'google/gemini-3.6-flash';
+  env.OPENROUTER_MODEL = 'dots-studio/dots-3-note-preview:free';
   env.OPENROUTER_API_KEY = 'test-only-key';
   vi.spyOn(console, 'info').mockImplementation(() => {});
   vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -304,6 +304,8 @@ describe('OpenRouter production boundary regressions', () => {
       bodies.every(
         (body) =>
           body.provider.require_parameters === true &&
+          body.reasoning.enabled === false &&
+          body.provider.max_price.prompt === 0 &&
           body.response_format.json_schema.strict === true,
       ),
     ).toBe(true);

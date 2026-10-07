@@ -8,6 +8,7 @@ import {
 import { parseGeminiJson } from '../geminiResponseBoundary.js';
 import { createGeminiRequestRecorder } from '../geminiUsage.js';
 import type { VisionProviderRequest } from './types.js';
+import { DOTS_FREE_MODEL, buildOpenRouterModelOptions } from './openrouterModelOptions.js';
 
 class TransportFailure extends Error {
   constructor(
@@ -55,12 +56,12 @@ export class OpenRouterSecurityProvider {
   readonly name = 'openrouter' as const;
 
   get configured(): boolean {
-    return Boolean(env.OPENROUTER_API_KEY);
+    return Boolean(env.OPENROUTER_API_KEY && env.OPENROUTER_MODEL);
   }
 
   async requestStructuredEvidence(req: VisionProviderRequest): Promise<unknown | null> {
     const started = Date.now();
-    const model = env.OPENROUTER_MODEL ?? 'google/gemini-3.6-flash';
+    const model = req.options?.model ?? env.OPENROUTER_MODEL ?? 'UNCONFIGURED';
     const trace = {
       ...req.trace,
       provider: 'openrouter' as const,
@@ -86,7 +87,7 @@ export class OpenRouterSecurityProvider {
         retryCount,
         httpStatus,
       };
-      console.info('[CurrencyAI OpenRouter] timing', { ...trace, requestMs, ...timing });
+      console.info('[CurrencyAI AI Provider] timing', { ...trace, requestMs, ...timing });
       try {
         req.options?.onTiming?.(timing);
       } catch {
@@ -101,7 +102,12 @@ export class OpenRouterSecurityProvider {
       return null;
     };
 
-    if (!env.OPENROUTER_API_KEY) return fail('GEMINI_CONFIGURATION_ERROR');
+    if (
+      !env.OPENROUTER_API_KEY ||
+      model === 'UNCONFIGURED' ||
+      (env.NODE_ENV !== 'test' && model !== DOTS_FREE_MODEL)
+    )
+      return fail('GEMINI_CONFIGURATION_ERROR');
 
     const headers: Record<string, string> = {
       Authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
@@ -112,7 +118,7 @@ export class OpenRouterSecurityProvider {
 
     const buildPayload = (useJsonSchema: boolean) => ({
       model,
-      provider: { require_parameters: true },
+      ...buildOpenRouterModelOptions(model),
       messages: [
         {
           role: 'system',
@@ -177,7 +183,7 @@ export class OpenRouterSecurityProvider {
       }
     };
 
-    console.info('[CurrencyAI OpenRouter] request', {
+    console.info('[CurrencyAI AI Provider] request', {
       ...trace,
       model,
       imageBase64Length: req.images.reduce((sum, img) => sum + img.length, 0),
@@ -186,7 +192,7 @@ export class OpenRouterSecurityProvider {
 
     const useJsonSchema = Boolean(req.responseJsonSchema);
 
-    for (let attempt = 0; attempt < 2; attempt++) {
+    for (let attempt = 0; attempt < (req.options?.maxAttempts ?? 2); attempt++) {
       let httpStatus: number | null = null;
       try {
         req.signal?.throwIfAborted();
@@ -269,7 +275,7 @@ export class OpenRouterSecurityProvider {
         reportTiming(httpStatus);
         return parsed;
       } catch (error) {
-        const failure = req.signal?.aborted
+        let failure = req.signal?.aborted
           ? new TransportFailure('GEMINI_CANCELLED')
           : error instanceof TransportFailure
             ? error
@@ -281,6 +287,11 @@ export class OpenRouterSecurityProvider {
                   ? new TransportFailure('GEMINI_NETWORK_ERROR', httpStatus, true)
                   : new TransportFailure('GEMINI_INVALID_RESPONSE', httpStatus);
 
+        // Free capacity/rate limits rarely recover in 350ms. Preserve the local result
+        // and let a later scan try again rather than doubling free requests.
+        if (model.endsWith(':free') && failure.httpStatus === 429)
+          failure = new TransportFailure(failure.category, failure.httpStatus, false);
+
         logGeminiFailure(
           trace,
           failure.category,
@@ -290,8 +301,13 @@ export class OpenRouterSecurityProvider {
           attempt,
         );
 
-        if (attempt === 0 && failure.retryable && !req.signal?.aborted) {
-          console.info('[CurrencyAI OpenRouter] retry', {
+        if (
+          (req.options?.maxAttempts ?? 2) > 1 &&
+          attempt === 0 &&
+          failure.retryable &&
+          !req.signal?.aborted
+        ) {
+          console.info('[CurrencyAI AI Provider] retry', {
             ...trace,
             category: failure.category,
             retryCount: 1,

@@ -217,7 +217,7 @@ analysisRoutes.post('/security', async (req, res, next) => {
       });
     return res.json({
       securityTiming: securityTiming
-        ? { ...securityTiming, model: getGeminiSecurityModel() }
+        ? { ...securityTiming, model: securityTiming.model ?? getGeminiSecurityModel() }
         : undefined,
       evidence: {
         ...evidence,

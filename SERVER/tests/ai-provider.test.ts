@@ -16,6 +16,7 @@ describe('AI Security Provider Layer', () => {
   const saved = { ...env };
 
   beforeEach(() => {
+    env.OPENROUTER_MODEL = 'dots-studio/dots-3-note-preview:free';
     vi.spyOn(console, 'info').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
   });

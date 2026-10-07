@@ -23,7 +23,8 @@ export interface EvidenceTrace {
   scanId?: string;
   requestId?: string;
   operation?: 'denomination' | 'security';
-  provider?: 'openrouter' | 'gemini';
+  provider?: 'openrouter' | 'gemini' | 'groq';
+  providerPosition?: number;
   model?: string;
 }
 export function classifyGeminiHttp(status: number): GeminiFailureCategory {
@@ -159,9 +160,12 @@ export function logGeminiFailure(
   const model =
     trace.model ??
     (provider === 'openrouter'
-      ? (process.env.OPENROUTER_MODEL ?? 'google/gemini-3.6-flash')
+      ? (process.env.OPENROUTER_MODEL ?? 'UNCONFIGURED')
       : (process.env.GEMINI_MODEL ?? 'gemini-3.6-flash'));
-  const prefix = provider === 'openrouter' ? '[CurrencyAI AI Provider]' : '[CurrencyAI Gemini]';
+  const prefix =
+    provider !== 'gemini' || trace.providerPosition
+      ? '[CurrencyAI AI Provider]'
+      : '[CurrencyAI Gemini]';
   console.warn(category === 'GEMINI_QUOTA_EXHAUSTED' ? prefix : `${prefix} failure`, {
     ...trace,
     provider,

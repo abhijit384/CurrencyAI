@@ -1,0 +1,21 @@
+{
+  "model": "dots-studio/dots-3-note-preview:free",
+  "source": "20/20_val_11.jpg",
+  "sha256": "9331c6390b8fc76f544734c9b270ba71bf1317bc63f12493bdabdef222def1c9",
+  "priorFailure": {
+    "item": "20/20_val_11.jpg",
+    "path": [
+      "confidence"
+    ],
+    "code": "too_big",
+    "originalValue": null,
+    "explanation": "Original raw value was not retained. No exact historical value can be claimed."
+  },
+  "capturedRerun": {
+    "currency_detected": true,
+    "denomination": 20,
+    "unsupported_2000": false,
+    "confidence": 0.99
+  },
+  "reasonOmitted": true
+}

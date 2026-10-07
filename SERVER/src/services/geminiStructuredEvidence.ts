@@ -5,6 +5,8 @@ export type EvidenceFailure = GeminiFailureCategory;
 export type { EvidenceTrace } from './geminiFailure.js';
 
 export interface GeminiTransportTiming {
+  provider?: 'gemini' | 'groq' | 'openrouter';
+  model?: string;
   geminiMs: number;
   parseMs: number;
   totalMs: number;
@@ -15,6 +17,8 @@ export interface GeminiTransportTiming {
 
 export interface GeminiRequestOptions {
   verifyCapability?: boolean;
+  // Managed failover owns the attempt budget; legacy direct callers remain compatible.
+  maxAttempts?: 1 | 2;
   retryDelayMs?: number;
   maxOutputTokens?: number;
   model?: string;

@@ -1,3 +1,7 @@
+import {
+  DOTS_FREE_MODEL,
+  buildOpenRouterModelOptions,
+} from './aiProviders/openrouterModelOptions.js';
 import { z } from 'zod';
 import { env, getActiveSecurityProvider } from '../config/env.js';
 import { createGeminiRequestRecorder } from './geminiUsage.js';
@@ -44,17 +48,18 @@ export const geminiService = {
     if (provider === 'openrouter' && env.OPENROUTER_API_KEY) {
       const endpoint = 'https://openrouter.ai/api/v1/chat/completions';
       createGeminiRequestRecorder({ operation: 'denomination' })(endpoint);
-      const model = env.OPENROUTER_MODEL ?? 'google/gemini-3.6-flash';
+      const model = DOTS_FREE_MODEL;
       const response = await fetch(endpoint, {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${env.OPENROUTER_API_KEY}`,
+          Authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
           'Content-Type': 'application/json',
           'HTTP-Referer': 'https://currency-ai-six.vercel.app',
           'X-Title': 'CurrencyAI',
         },
         body: JSON.stringify({
           model,
+          ...buildOpenRouterModelOptions(model),
           messages: [
             {
               role: 'system',

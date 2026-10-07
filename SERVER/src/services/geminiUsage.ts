@@ -14,6 +14,9 @@ interface Usage {
   completionRequested: boolean;
   printed: boolean;
   touchedAt: number;
+  cloudDeadline?: number;
+  providersAttempted: AiProviderAttempt[];
+  winningProvider: string | null;
 }
 const scope = new AsyncLocalStorage<Usage>();
 // Diagnostic counters only: no images, keys, responses or decisions. One server process.
@@ -32,6 +35,8 @@ function fresh(scanId: string): Usage {
     completionRequested: false,
     printed: false,
     touchedAt: Date.now(),
+    providersAttempted: [],
+    winningProvider: null,
   };
 }
 function usageFor(userId: string, scanId: string): Usage {
@@ -55,6 +60,11 @@ function printCompleted(usage: Usage) {
   if (usage.completionRequested && !usage.active && !usage.printed) {
     usage.printed = true;
     console.info('[CurrencyAI Gemini Usage Summary]', { ...usage.summary });
+    console.info('[CurrencyAI AI Provider] scan-summary', {
+      scanId: usage.summary.scanId,
+      providersAttempted: usage.providersAttempted,
+      winningProvider: usage.winningProvider,
+    });
   }
 }
 /** Keep a completion notification from printing a partial count during an in-flight retry. */
@@ -100,4 +110,32 @@ export function completeGeminiUsage(userId: string, scanId: string): GeminiUsage
   usage.completionRequested = true;
   printCompleted(usage);
   return usage.active ? null : { ...usage.summary };
+}
+
+export interface AiProviderAttempt {
+  provider: 'gemini' | 'groq' | 'openrouter';
+  model: string;
+  providerPosition: number;
+  operation: 'denomination' | 'security';
+  httpStatus: number | null;
+  latencyMs: number;
+  retryCount: number;
+  resultCategory: string;
+}
+export function cloudDeadline(totalMs: number): number {
+  const usage = scope.getStore();
+  if (!usage) return Date.now() + totalMs;
+  return (usage.cloudDeadline ??= Date.now() + totalMs);
+}
+export function recordAiProviderAttempt(attempt: AiProviderAttempt) {
+  const usage = scope.getStore();
+  if (!usage) return;
+  usage.providersAttempted.push(attempt);
+  if (attempt.resultCategory === 'SUCCESS') usage.winningProvider = attempt.provider;
+}
+export function aiProviderSummary() {
+  const usage = scope.getStore();
+  return usage
+    ? { providersAttempted: [...usage.providersAttempted], winningProvider: usage.winningProvider }
+    : null;
 }

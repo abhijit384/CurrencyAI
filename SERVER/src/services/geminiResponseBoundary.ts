@@ -47,12 +47,46 @@ export function normalizeGeminiSecurityJson(raw: unknown): unknown {
   return value;
 }
 
-function normalizeConfidence(value: unknown, scale: unknown): unknown {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return value;
+/** Unambiguous representations only. Unmarked out-of-range values remain invalid. */
+export function normalizeOpenRouterProbability(value: unknown, scale?: unknown): unknown {
   const declaredPercent = scale === 'PERCENT' || scale === '0..100';
-  const probability = declaredPercent ? value / 100 : value;
-  if (probability < 0 || probability > 1) return value;
+  const explicitPercent = typeof value === 'string' && /^\d+(?:\.\d+)?%$/.test(value);
+  const numericString = typeof value === 'string' && /^(?:0(?:\.\d+)?|1(?:\.0+)?)$/.test(value);
+  const declaredString =
+    declaredPercent && typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value);
+  const numeric = explicitPercent
+    ? Number(value.slice(0, -1))
+    : numericString || declaredString
+      ? Number(value)
+      : value;
+  if (typeof numeric !== 'number' || !Number.isFinite(numeric)) return value;
+  const probability = declaredPercent || explicitPercent ? numeric / 100 : numeric;
+  return probability >= 0 && probability <= 1 ? probability : value;
+}
+
+function normalizeConfidence(value: unknown, scale: unknown): unknown {
+  const probability = normalizeOpenRouterProbability(value, scale);
+  if (
+    typeof probability !== 'number' ||
+    !Number.isFinite(probability) ||
+    probability < 0 ||
+    probability > 1
+  )
+    return value;
+  // Existing mobile/web evidence API uses HIGH/MEDIUM/LOW; do not change it.
   return probability >= 0.9 ? 'HIGH' : probability >= 0.7 ? 'MEDIUM' : 'LOW';
+}
+
+/** Same narrow confidence adapter for the dedicated OpenRouter security response. */
+export function normalizeOpenRouterSecurityJson(raw: unknown): unknown {
+  const normalized = normalizeGeminiSecurityJson(raw);
+  if (!normalized || typeof normalized !== 'object' || Array.isArray(normalized)) return normalized;
+  const value = { ...(normalized as Record<string, unknown>) };
+  if ('confidence' in value)
+    value.confidence = normalizeConfidence(value.confidence, value.confidenceScale);
+  if (value.confidenceScale === 'PERCENT' || value.confidenceScale === '0..100')
+    delete value.confidenceScale;
+  return value;
 }
 function normalizeValue(value: unknown): unknown {
   return typeof value === 'string' && /^(10|20|50|100|200|500|2000)$/.test(value)
@@ -82,9 +116,9 @@ function normalizeRecord(raw: Record<string, unknown>): Record<string, unknown> 
 /** Apply the existing visual prose policy to optional combined security, without changing decisions. */
 export function normalizeDenominationSecurityJson(
   raw: unknown,
-  provider: 'gemini' | 'openrouter' = 'gemini',
+  provider: 'gemini' | 'openrouter' | 'groq' = 'gemini',
 ): unknown {
-  if (provider !== 'openrouter') return normalizeCanonicalDenominationSecurityJson(raw);
+  if (provider === 'gemini') return normalizeCanonicalDenominationSecurityJson(raw);
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
   const value = { ...(raw as Record<string, unknown>) };
   const flatKeys = [

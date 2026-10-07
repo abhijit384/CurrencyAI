@@ -8,7 +8,10 @@ import {
 } from '../config/env.js';
 import { SPECIMEN_CLASSIFICATION_RULE, reliableSpecimenOCR } from './specimenEvidence.js';
 import { z } from 'zod';
-import { normalizeGeminiSecurityJson } from './geminiResponseBoundary.js';
+import {
+  normalizeGeminiSecurityJson,
+  normalizeOpenRouterSecurityJson,
+} from './geminiResponseBoundary.js';
 import { logGeminiFailure } from './geminiFailure.js';
 import {
   requestStructuredEvidence,
@@ -90,16 +93,21 @@ export async function analyzeVisualSecurity(
   const reportTiming = (validationMs = 0) => {
     if (!timing) return;
     if (env.NODE_ENV === 'development')
-      console.info('[CurrencyAI Gemini Security Timing]', {
-        scanId: trace.scanId,
-        model,
-        imagePreparationMs: 0,
-        requestMs: timing.geminiMs,
-        parseMs: timing.parseMs + validationMs,
-        totalMs: Date.now() - started,
-        requestCount: timing.requestCount,
-        retryCount: timing.retryCount,
-      });
+      console.info(
+        trace.provider === 'openrouter' || trace.provider === 'groq'
+          ? '[CurrencyAI AI Provider] security-timing'
+          : '[CurrencyAI Gemini Security Timing]',
+        {
+          ...trace,
+          model: timing.model ?? trace.model ?? model,
+          imagePreparationMs: 0,
+          requestMs: timing.geminiMs,
+          parseMs: timing.parseMs + validationMs,
+          totalMs: Date.now() - started,
+          requestCount: timing.requestCount,
+          retryCount: timing.retryCount,
+        },
+      );
     try {
       onTiming?.({
         ...timing,
@@ -142,10 +150,13 @@ export async function analyzeVisualSecurity(
   }
   const parseStarted = Date.now();
   try {
-    const normalized = normalizeGeminiSecurityJson(output);
+    const normalized =
+      trace.provider === 'openrouter' || trace.provider === 'groq'
+        ? normalizeOpenRouterSecurityJson(output)
+        : normalizeGeminiSecurityJson(output);
     documentTypeSchema.parse((normalized as Record<string, unknown> | null)?.documentType);
     const validated = parseSecurityOutput(normalized);
-    logAiSchemaValid({ ...trace, provider: getActiveSecurityProvider(), model });
+    logAiSchemaValid({ ...trace, provider: trace.provider, model: trace.model });
     const parsed = guardNumeralMismatch(validated, Number(input.denomination), input.ocr);
     if (parsed.securityAssessment !== validated.securityAssessment)
       console.info('[CurrencyAI Security Safety]', {
@@ -165,11 +176,16 @@ export async function analyzeVisualSecurity(
         geminiDocumentType: parsed.documentType ?? null,
         finalSpecimenDecision: parsed.documentType === 'SPECIMEN_OR_SAMPLE',
       });
-    console.info('[CurrencyAI Security Server] gemini-result', {
-      ...trace,
-      assessment: parsed.securityAssessment,
-      confidence: parsed.confidence ?? 'HIGH',
-    });
+    console.info(
+      trace.provider === 'openrouter' || trace.provider === 'groq'
+        ? '[CurrencyAI AI Provider] security-result'
+        : '[CurrencyAI Security Server] gemini-result',
+      {
+        ...trace,
+        assessment: parsed.securityAssessment,
+        confidence: parsed.confidence ?? 'HIGH',
+      },
+    );
     return parsed;
   } catch (err) {
     reportTiming(Date.now() - parseStarted);
@@ -177,9 +193,11 @@ export async function analyzeVisualSecurity(
     logGeminiFailure(trace, 'GEMINI_SCHEMA_ERROR', 200, false, Date.now() - started);
     if (err instanceof z.ZodError)
       logAiSchemaDiagnostic(
-        { ...trace, provider: getActiveSecurityProvider(), model },
+        { ...trace, provider: trace.provider, model: trace.model },
         output,
-        normalizeGeminiSecurityJson(output),
+        trace.provider === 'openrouter' || trace.provider === 'groq'
+          ? normalizeOpenRouterSecurityJson(output)
+          : normalizeGeminiSecurityJson(output),
         err.issues,
       );
     return null;

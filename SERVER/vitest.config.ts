@@ -11,6 +11,11 @@ export default defineConfig({
       // Never inherit a developer's real SMTP or AI credentials during tests.
       BREVO_API_KEY: '',
       OPENROUTER_API_KEY: '',
+      GEMINI_API_KEY: '',
+      GROQ_API_KEY: '',
+      AI_PROVIDER_PRIMARY: '',
+      AI_PROVIDER_SECONDARY: '',
+      AI_PROVIDER_TERTIARY: '',
       AI_SECURITY_PROVIDER: 'gemini',
       EMAIL_PROVIDER: 'smtp',
       CORS_ORIGINS: '',

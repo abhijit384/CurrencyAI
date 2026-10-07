@@ -17,7 +17,7 @@ export interface VisionProviderRequest {
 }
 
 export interface SecurityVisionProvider {
-  readonly name: 'openrouter' | 'gemini';
+  readonly name: 'openrouter' | 'gemini' | 'groq';
   readonly configured: boolean;
   requestStructuredEvidence(req: VisionProviderRequest): Promise<unknown | null>;
 }

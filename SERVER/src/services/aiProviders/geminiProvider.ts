@@ -173,7 +173,7 @@ export class GeminiSecurityProvider {
       imageCount: req.images.length,
     });
 
-    for (let attempt = 0; attempt < 2; attempt++) {
+    for (let attempt = 0; attempt < (req.options?.maxAttempts ?? 2); attempt++) {
       let httpStatus: number | null = null;
       try {
         req.signal?.throwIfAborted();
@@ -262,7 +262,12 @@ export class GeminiSecurityProvider {
           attempt,
         );
 
-        if (attempt === 0 && failure.retryable && !req.signal?.aborted) {
+        if (
+          (req.options?.maxAttempts ?? 2) > 1 &&
+          attempt === 0 &&
+          failure.retryable &&
+          !req.signal?.aborted
+        ) {
           const fallback = env.GEMINI_FALLBACK_MODEL ?? 'gemini-3.5-flash';
           if (
             model === 'gemini-3.8-flash' &&

@@ -85,7 +85,10 @@ export async function analyzeDenominationEvidence(
     signal,
     options,
   );
-  const normalized = normalizeDenominationSecurityJson(output, getActiveSecurityProvider());
+  const normalized = normalizeDenominationSecurityJson(
+    output,
+    trace.provider ?? getActiveSecurityProvider(),
+  );
   if (normalized && typeof normalized === 'object' && !Array.isArray(normalized)) {
     const value = normalized as Record<string, unknown>;
     for (const holder of [value, value.denominationAssessment]) {
@@ -113,8 +116,8 @@ export async function analyzeDenominationEvidence(
   if (parsed.success) {
     logAiSchemaValid({
       ...trace,
-      provider: getActiveSecurityProvider(),
-      model: getActiveSecurityModel(),
+      provider: trace.provider,
+      model: trace.model,
     });
     const established =
       input.ocr?.denominationEvidence?.primaryDenomination ??
@@ -148,7 +151,7 @@ export async function analyzeDenominationEvidence(
     if (output !== null) {
       logGeminiFailure(trace, category, 200, false, Date.now() - started);
       logAiSchemaDiagnostic(
-        { ...trace, provider: getActiveSecurityProvider(), model: getActiveSecurityModel() },
+        { ...trace, provider: trace.provider, model: trace.model },
         output,
         normalized,
         parsed.error.issues,
@@ -157,14 +160,19 @@ export async function analyzeDenominationEvidence(
   }
   if (process.env.NODE_ENV === 'development') {
     if (parsed.success) {
-      console.info('[CurrencyAI Gemini Server] validated-structured-result', {
-        ...trace,
-        denomination:
-          parsed.data.denominationAssessment.denomination ??
-          parsed.data.denominationAssessment.detected,
-        confidence: parsed.data.denominationAssessment.confidence,
-        securityAssessment: parsed.data.securityAssessment?.assessment,
-      });
+      console.info(
+        trace.provider === 'openrouter' || trace.provider === 'groq'
+          ? '[CurrencyAI AI Provider] validated-structured-result'
+          : '[CurrencyAI Gemini Server] validated-structured-result',
+        {
+          ...trace,
+          denomination:
+            parsed.data.denominationAssessment.denomination ??
+            parsed.data.denominationAssessment.detected,
+          confidence: parsed.data.denominationAssessment.confidence,
+          securityAssessment: parsed.data.securityAssessment?.assessment,
+        },
+      );
     }
   }
   return parsed.success ? parsed.data : null;
