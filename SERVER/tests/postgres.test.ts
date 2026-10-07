@@ -23,10 +23,12 @@ describe('PostgreSQL repository path (pg-mem, no live Neon)', () => {
     await database.run("INSERT INTO settings (user_id,json,updated_at) VALUES ('pref',?,'2026-01-01')", JSON.stringify({ voice: false }));
     await database.run(POSTGRES_SCHEMA);
     expect((await database.get<{ json: string }>("SELECT json FROM settings WHERE user_id='pref'"))?.json).toContain('false');
+    expect(await database.get<{ phone_number: string | null; date_of_birth: string | null }>("SELECT phone_number,date_of_birth FROM users WHERE id='pref'")).toEqual({ phone_number: null, date_of_birth: null });
   });
   it('preserves signup/login purpose binding, one-time OTP, sessions, history, and password reset', async () => {
     const email = 'pg-user@example.com';
-    const start = await request(app).post('/auth/signup').send({ name: 'PG User', email, password: 'password123' });
+    const profile = { phoneNumber: '9876543210', dateOfBirth: '1990-01-01' };
+    const start = await request(app).post('/auth/signup').send({ name: 'PG User', email, password: 'password123', ...profile });
     expect(start.status).toBe(202);
     expect((await request(app).post('/auth/login/verify-otp').send({ challengeId: start.body.challengeId, code: code('signup') })).status).toBe(400);
     const signup = await request(app).post('/auth/signup/verify-otp').send({ challengeId: start.body.challengeId, code: code('signup') });
@@ -41,7 +43,7 @@ describe('PostgreSQL repository path (pg-mem, no live Neon)', () => {
     expect(history.body.history[0]).toMatchObject({ id: record.body.id, denomination: '500', confidenceLevel: 'HIGH', predictionMode: 'on-device' });
     expect(history.body.history[0].createdAt).toBeTruthy();
     expect((await request(app).get('/web/history').set(headers)).body.total).toBe(1);
-    const login = await request(app).post('/auth/login').send({ email, password: 'password123' });
+    const login = await request(app).post('/auth/login').send({ email, password: 'password123', ...profile });
     expect(login.status).toBe(202);
     const logged = await request(app).post('/auth/login/verify-otp').send({ challengeId: login.body.challengeId, code: code('login') });
     expect(logged.status).toBe(200);
@@ -53,6 +55,6 @@ describe('PostgreSQL repository path (pg-mem, no live Neon)', () => {
     expect(reset.status).toBe(200);
     expect((await request(app).get('/auth/me').set(headers)).status).toBe(401);
     expect((await request(app).post('/auth/password/reset').send({ resetToken: grant.body.resetToken, password: 'newpassword123', confirmPassword: 'newpassword123' })).status).toBe(410);
-    expect((await request(app).post('/auth/login').send({ email, password: 'newpassword123' })).status).toBe(202);
+    expect((await request(app).post('/auth/login').send({ email, password: 'newpassword123', ...profile })).status).toBe(202);
   });
 });

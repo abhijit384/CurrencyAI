@@ -41,6 +41,8 @@ export const otpService = {
     userId?: string;
     name?: string;
     passwordHash?: string;
+    phoneNumber?: string;
+    dateOfBirth?: string;
   }) {
     const now = Date.now();
     const id = randomUUID();
@@ -53,6 +55,8 @@ export const otpService = {
       user_id: input.userId ?? null,
       pending_name: input.name ?? null,
       pending_password_hash: input.passwordHash ?? null,
+      pending_phone_number: input.phoneNumber ?? null,
+      pending_date_of_birth: input.dateOfBirth ?? null,
       otp_hash: digest(id, code),
       expires_at: now + EXPIRES_MS,
       resend_available_at: now + RESEND_COOLDOWN_MS,

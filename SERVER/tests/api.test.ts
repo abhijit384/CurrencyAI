@@ -3,11 +3,18 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app/createApp.js';
 import { db } from '../src/config/database.js';
 import { emailService, type OtpEmail } from '../src/services/emailService.js';
+import { userRepository } from '../src/repositories/userRepository.js';
+import { hashPassword } from '../src/services/passwordHash.js';
 
 const app = createApp();
 const delivered: OtpEmail[] = [];
 const uniqueEmail = (label: string) =>
   `${label}.${Date.now()}.${Math.random().toString(16).slice(2)}@example.com`;
+let phoneSequence = 0;
+const profileFor = (email: string) => {
+  const digits = String(++phoneSequence).padStart(9, '0');
+  return { phoneNumber: `9${digits}`, dateOfBirth: '1990-01-01' };
+};
 const latestCode = (email: string, purpose: OtpEmail['purpose']) =>
   delivered.findLast((item) => item.to === email && item.purpose === purpose)?.code;
 
@@ -21,7 +28,7 @@ afterAll(() => emailService.setDeliveryForTests(null));
 async function verifiedSignup(email: string) {
   const start = await request(app)
     .post('/auth/signup')
-    .send({ name: 'Test User', email, password: 'verysecure123' });
+    .send({ name: 'Test User', email, password: 'verysecure123', ...profileFor(email) });
   const code = latestCode(email, 'signup');
   expect(start.status).toBe(202);
   expect(code).toMatch(/^\d{6}$/);
@@ -58,7 +65,7 @@ describe('CurrencyAI API', () => {
     const email = uniqueEmail('signup-expired');
     const start = await request(app)
       .post('/auth/signup')
-      .send({ name: 'Expiry Test', email, password: 'verysecure123' });
+      .send({ name: 'Expiry Test', email, password: 'verysecure123', ...profileFor(email) });
     const wrong = await request(app)
       .post('/auth/signup/verify-otp')
       .send({ challengeId: start.body.challengeId, code: '111111' });
@@ -76,7 +83,7 @@ describe('CurrencyAI API', () => {
     const email = uniqueEmail('resend');
     const start = await request(app)
       .post('/auth/signup')
-      .send({ name: 'Resend Test', email, password: 'verysecure123' });
+      .send({ name: 'Resend Test', email, password: 'verysecure123', ...profileFor(email) });
     const first = latestCode(email, 'signup');
     const limited = await request(app)
       .post('/auth/otp/resend')
@@ -106,7 +113,7 @@ describe('CurrencyAI API', () => {
     const email = uniqueEmail('resend-limit');
     const start = await request(app)
       .post('/auth/signup')
-      .send({ name: 'Resend Limit', email, password: 'verysecure123' });
+      .send({ name: 'Resend Limit', email, password: 'verysecure123', ...profileFor(email) });
     for (let index = 0; index < 3; index += 1) {
       db.prepare('UPDATE otp_challenges SET resend_available_at = 0 WHERE id = ?').run(
         start.body.challengeId,
@@ -154,12 +161,64 @@ describe('CurrencyAI API', () => {
     expect(me.body.user.email).toBe(email);
   });
 
+  it('asks legacy users for missing profile details once and saves them after email verification', async () => {
+    const email = uniqueEmail('legacy-profile');
+    await userRepository.create('Legacy User', email, await hashPassword('verysecure123'), true);
+    const missing = await request(app).post('/auth/login').send({ email, password: 'verysecure123' });
+    expect(missing.status).toBe(428);
+    expect(missing.body.code).toBe('PROFILE_DETAILS_REQUIRED');
+
+    const profile = { phoneNumber: '+91 9876543210', dateOfBirth: '1990-01-01' };
+    const start = await request(app).post('/auth/login').send({ email, password: 'verysecure123', ...profile });
+    expect(start.status).toBe(202);
+    const verified = await request(app).post('/auth/login/verify-otp').send({
+      challengeId: start.body.challengeId,
+      code: latestCode(email, 'login'),
+    });
+    expect(verified.status).toBe(200);
+    expect(verified.body.user).toMatchObject({ phoneNumber: '+919876543210', dateOfBirth: '1990-01-01' });
+  });
+
+  it('requests only the missing legacy field and preserves the field already on the account', async () => {
+    const email = uniqueEmail('legacy-partial-profile');
+    await userRepository.create('Legacy Partial', email, await hashPassword('verysecure123'), true, '+919812345678', null);
+    const missing = await request(app).post('/auth/login').send({ email, password: 'verysecure123' });
+    expect(missing.status).toBe(428);
+    expect(missing.body.details.missingFields).toEqual(['dateOfBirth']);
+
+    const start = await request(app).post('/auth/login').send({ email, password: 'verysecure123', dateOfBirth: '1985-05-15' });
+    expect(start.status).toBe(202);
+    const verified = await request(app).post('/auth/login/verify-otp').send({
+      challengeId: start.body.challengeId,
+      code: latestCode(email, 'login'),
+    });
+    expect(verified.status).toBe(200);
+    expect(verified.body.user).toMatchObject({ phoneNumber: '+919812345678', dateOfBirth: '1985-05-15' });
+    expect((await request(app).post('/auth/login').send({ email, password: 'verysecure123' })).status).toBe(202);
+  });
+
+  it('normalizes mobile numbers before uniqueness checks and does not reveal the other account', async () => {
+    const existingEmail = uniqueEmail('phone-owner');
+    await userRepository.create('Private User', existingEmail, await hashPassword('verysecure123'), true, '+919823456789', '1990-01-01');
+    const duplicate = await request(app).post('/auth/signup').send({
+      name: 'Another User',
+      email: uniqueEmail('phone-duplicate'),
+      password: 'verysecure123',
+      phoneNumber: '+91 98234-56789',
+      dateOfBirth: '1991-01-01',
+    });
+    expect(duplicate.status).toBe(409);
+    expect(duplicate.body.code).toBe('PHONE_IN_USE');
+    expect(duplicate.body.message).not.toContain(existingEmail);
+    expect(duplicate.body.message).not.toContain('Private User');
+  });
+
   it('rejects expired login OTP and limits verification attempts', async () => {
     const email = uniqueEmail('login-limits');
     await verifiedSignup(email);
     const expiredStart = await request(app)
       .post('/auth/login')
-      .send({ email, password: 'verysecure123' });
+      .send({ email, password: 'verysecure123', ...profileFor(email) });
     db.prepare('UPDATE otp_challenges SET expires_at = 0 WHERE id = ?').run(
       expiredStart.body.challengeId,
     );
@@ -169,7 +228,7 @@ describe('CurrencyAI API', () => {
     expect(expired.status).toBe(410);
     const limitedStart = await request(app)
       .post('/auth/login')
-      .send({ email, password: 'verysecure123' });
+      .send({ email, password: 'verysecure123', ...profileFor(email) });
     for (let index = 0; index < 5; index += 1)
       await request(app)
         .post('/auth/login/verify-otp')
@@ -188,9 +247,10 @@ describe('CurrencyAI API', () => {
         code: 'EMAIL_SERVICE_UNAVAILABLE',
       });
     });
+    const email = uniqueEmail('unavailable');
     const response = await request(app)
       .post('/auth/signup')
-      .send({ name: 'No Email', email: uniqueEmail('unavailable'), password: 'verysecure123' });
+      .send({ name: 'No Email', email, password: 'verysecure123', ...profileFor(email) });
     expect(response.status).toBe(503);
     expect(response.body.code).toBe('EMAIL_SERVICE_UNAVAILABLE');
     expect(response.body.code).not.toMatch(/^\d{6}$/);

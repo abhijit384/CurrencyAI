@@ -15,6 +15,8 @@ import { z } from 'zod';
 const app = createApp();
 const delivered: OtpEmail[] = [];
 const emailFor = () => `${randomUUID()}@example.com`;
+const profile = { phoneNumber: '9876543210', dateOfBirth: '1990-01-01' };
+let phoneSequence = 0;
 const codeFor = (email: string, purpose: OtpEmail['purpose']) =>
   delivered.findLast((value) => value.to === email && value.purpose === purpose)!.code;
 beforeAll(() =>
@@ -30,6 +32,8 @@ const account = async () => {
     email,
     await hashPassword('Old password 123!'),
     true,
+    `98${String(++phoneSequence).padStart(8, '0')}`,
+    '1990-01-01',
   );
   return { email, user };
 };
@@ -116,7 +120,7 @@ describe('password recovery API', () => {
       'OTP_INVALID',
     );
     const signupEmail = emailFor();
-    const signup = await authService.signup('Test', signupEmail, 'abcdefgh');
+    const signup = await authService.signup('Test', signupEmail, 'abcdefgh', '9876543211', '1990-01-01');
     expect((await verify(signup.challengeId, codeFor(signupEmail, 'signup'))).body.code).toBe(
       'OTP_INVALID',
     );
@@ -158,12 +162,12 @@ describe('password recovery API', () => {
       ).status,
     ).toBe(400);
     expect(
-      (await request(app).post('/auth/login').send({ email, password: 'Old password 123!' }))
+      (await request(app).post('/auth/login').send({ email, password: 'Old password 123!', ...profile }))
         .status,
     ).toBe(401);
     const newLogin = await request(app)
       .post('/auth/login')
-      .send({ email, password: 'New password 456!' });
+      .send({ email, password: 'New password 456!', ...profile });
     expect(newLogin.status).toBe(202);
     expect(newLogin.body.token).toBeUndefined();
     const loggedIn = await request(app)
@@ -260,7 +264,7 @@ describe('password hashing and email conformance', () => {
   });
   it('accepts normalized email at the signup boundary', () =>
     expect(
-      signupSchema.parse({ name: ' User ', email: ' User@Example.COM ', password: 'abcdefgh' })
+      signupSchema.parse({ name: ' User ', email: ' User@Example.COM ', password: 'abcdefgh', phoneNumber: '9876543210', dateOfBirth: '1990-01-01' })
         .email,
     ).toBe('user@example.com'));
 });

@@ -9,6 +9,7 @@ import {
   verifyOtpSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
+  updateProfileSchema,
 } from '../validators/auth.js';
 import { passwordResetService } from '../services/passwordResetService.js';
 import { authRateLimit } from '../middleware/authRateLimit.js';
@@ -43,7 +44,15 @@ authRoutes.post('/password/reset', async (req, res, next) => {
 authRoutes.post('/signup', async (req, res, next) => {
   try {
     const body = signupSchema.parse(req.body);
-    res.status(202).json(await authService.signup(body.name, body.email, body.password));
+    res.status(202).json(
+      await authService.signup(
+        body.name,
+        body.email,
+        body.password,
+        body.phoneNumber,
+        body.dateOfBirth,
+      ),
+    );
   } catch (e) {
     next(e);
   }
@@ -59,9 +68,19 @@ authRoutes.post('/signup/verify-otp', async (req, res, next) => {
 authRoutes.post('/login', async (req, res, next) => {
   try {
     const body = loginSchema.parse(req.body);
-    res.status(202).json(await authService.login(body.email, body.password));
+    res.status(202).json(
+      await authService.login(body.email, body.password, body.phoneNumber, body.dateOfBirth),
+    );
   } catch (e) {
     next(e);
+  }
+});
+authRoutes.post('/profile', requireAuth, async (req, res, next) => {
+  try {
+    const body = updateProfileSchema.parse(req.body);
+    res.json(await authService.updateProfile(req.userId!, body.name, body.phoneNumber, body.dateOfBirth));
+  } catch (error) {
+    next(error);
   }
 });
 authRoutes.post('/login/verify-otp', async (req, res, next) => {

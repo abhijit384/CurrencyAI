@@ -11,6 +11,8 @@ export interface OtpChallengeRow {
   user_id: string | null;
   pending_name: string | null;
   pending_password_hash: string | null;
+  pending_phone_number?: string | null;
+  pending_date_of_birth?: string | null;
   otp_hash: string;
   expires_at: number;
   resend_available_at: number;
@@ -23,13 +25,15 @@ export interface OtpChallengeRow {
 export const otpRepository = {
   async create(row: OtpChallengeRow) {
     await database.run(
-      `INSERT INTO ${tableFor(row.purpose)} (id,purpose,email,user_id,pending_name,pending_password_hash,otp_hash,expires_at,resend_available_at,attempts_remaining,resend_count,consumed_at,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`, 
+      `INSERT INTO ${tableFor(row.purpose)} (id,purpose,email,user_id,pending_name,pending_password_hash,pending_phone_number,pending_date_of_birth,otp_hash,expires_at,resend_available_at,attempts_remaining,resend_count,consumed_at,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       row.id,
       row.purpose,
       row.email,
       row.user_id,
       row.pending_name,
       row.pending_password_hash,
+      row.pending_phone_number ?? null,
+      row.pending_date_of_birth ?? null,
       row.otp_hash,
       row.expires_at,
       row.resend_available_at,
