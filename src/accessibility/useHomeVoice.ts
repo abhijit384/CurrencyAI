@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect, useNavigation, usePathname } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSettings } from '@/contexts/SettingsContext';
 import { useScreenVoice, useVoiceEnvironment } from './VoiceGuidanceProvider';
-import { prepareHomeVoice, voiceGuidance } from './VoiceAssistantService';
+import { voiceGuidance } from './VoiceAssistantService';
 import { voiceStrings } from './voiceStrings';
 import type { VoiceMessage } from './VoiceGuidanceManager';
 import { greeting } from './greeting';
@@ -30,11 +30,6 @@ export function useHomeVoice() {
   const voice = useScreenVoice('home', null, undefined, 'INFORMATION', eligible);
   const session = useRef<FocusSession | null>(null);
   const [focusVersion, setFocusVersion] = useState(0);
-  const latest = useRef({ eligible, enabled: settings.voiceGuidance });
-  useLayoutEffect(() => {
-    latest.current = { eligible, enabled: settings.voiceGuidance };
-  }, [eligible, settings.voiceGuidance]);
-
   useFocusEffect(
     useCallback(() => {
       const current: FocusSession = { current: true, narrated: false };
@@ -59,11 +54,13 @@ export function useHomeVoice() {
   );
 
   useEffect(() => {
-    let pending = true;
     const currentSession = session.current;
     const owner = voice.owner;
     const needsGreeting = Boolean(user && !greetedAccounts.has(user.id));
-    const homeIntroduction = { ...introduction, text: needsGreeting ? `${greeting(user?.name)}. ${introduction.text}` : introduction.text };
+    const homeIntroduction = {
+      ...introduction,
+      text: needsGreeting ? `${greeting(user?.name)}. ${introduction.text}` : introduction.text,
+    };
     const log = (action: string, voiceReady: boolean) => {
       if (__DEV__)
         console.info('[CurrencyAI VoiceLifecycle]', {
@@ -85,37 +82,17 @@ export function useHomeVoice() {
     }
     voiceGuidance.remember(owner, homeIntroduction);
     if (currentSession.narrated || !settings.voiceGuidance) return;
-    log('HOME_INTRO_PENDING', false);
-    void prepareHomeVoice().then((ready) => {
-      if (
-        !pending ||
-        !currentSession.current ||
-        currentSession.narrated ||
-        !latest.current.eligible ||
-        !latest.current.enabled ||
-        !navigation.isFocused() ||
-        !voiceGuidance.isCurrent(owner)
-      ) {
-        log('INTRO_DISCARDED', ready);
-        return;
-      }
-      if (!ready) {
-        log('VOICE_UNAVAILABLE', false);
-        return;
-      }
-      log('INTRO_REQUESTED', true);
-      voiceGuidance.speak(owner, {
-        ...homeIntroduction,
-        onDispatched: () => {
-          if (currentSession.current && voiceGuidance.isCurrent(owner))
-            currentSession.narrated = true;
-          if (needsGreeting && user) greetedAccounts.add(user.id);
-        },
-      });
+    // Queue immediately. VoiceGuidanceManager performs its bounded native-engine
+    // readiness check; waiting on an unbounded voice-list request here delayed greetings.
+    log('INTRO_REQUESTED', false);
+    voiceGuidance.speak(owner, {
+      ...homeIntroduction,
+      onDispatched: () => {
+        if (currentSession.current && voiceGuidance.isCurrent(owner))
+          currentSession.narrated = true;
+        if (needsGreeting && user) greetedAccounts.add(user.id);
+      },
     });
-    return () => {
-      pending = false;
-    };
   }, [
     focusVersion,
     eligible,

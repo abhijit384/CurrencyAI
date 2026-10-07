@@ -19,8 +19,9 @@ import { haptics } from '@/accessibility/haptics';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSettings } from '@/contexts/SettingsContext';
 import { authTheme } from '@/theme';
-import { loginErrors, signupErrors, type Field } from '@/auth/validation';
+import { loginErrors, normalizeIndianPhone, signupErrors, type Field } from '@/auth/validation';
 import { useAuthForm } from '@/auth/useAuthForm';
+import { ApiError } from '@/api/client';
 
 export default function AccountFormScreen({ mode }: { mode: 'signup' | 'login' }) {
   const isSignup = mode === 'signup';
@@ -32,20 +33,44 @@ export default function AccountFormScreen({ mode }: { mode: 'signup' | 'login' }
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [dateOfBirth, setDateOfBirth] = useState('');
+  const [profileRequired, setProfileRequired] = useState<('phoneNumber' | 'dateOfBirth')[]>([]);
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
   const [passwordFocused, setPasswordFocused] = useState(false);
   const validation = isSignup
-    ? signupErrors(name, email, password, confirm)
-    : loginErrors(email, password);
+    ? signupErrors(name, email, password, confirm, phoneNumber, dateOfBirth)
+    : loginErrors(email, password, phoneNumber, dateOfBirth, profileRequired);
   const errorFor = (key: Field) => form.errors[key] ?? (touched[key] ? validation[key] : undefined);
   const blur = (key: Field) => setTouched((current) => ({ ...current, [key]: true }));
   const submit = () => {
     if (!form.validate(validation)) return;
     void form.run(
       async (signal) => {
-        const challenge = isSignup
-          ? await auth.signup(name, email, password, signal)
-          : await auth.login(email, password, signal);
+        let challenge;
+        try {
+          challenge = isSignup
+            ? await auth.signup(name, email, password, normalizeIndianPhone(phoneNumber), dateOfBirth, signal)
+            : await auth.login(
+                email,
+                password,
+                profileRequired.includes('phoneNumber') ? normalizeIndianPhone(phoneNumber) : undefined,
+                profileRequired.includes('dateOfBirth') ? dateOfBirth : undefined,
+                signal,
+              );
+        } catch (error) {
+          if (!isSignup && error instanceof ApiError && error.serverCode === 'PROFILE_DETAILS_REQUIRED') {
+            const details = error.details as { details?: { missingFields?: unknown } } | undefined;
+            const missing = details?.details?.missingFields;
+            setProfileRequired(
+              Array.isArray(missing)
+                ? missing.filter((field): field is 'phoneNumber' | 'dateOfBirth' => field === 'phoneNumber' || field === 'dateOfBirth')
+                : ['phoneNumber', 'dateOfBirth'],
+            );
+            return;
+          }
+          throw error;
+        }
         if (!voice.isCurrent() || signal.aborted) return;
         setPassword('');
         setConfirm('');
@@ -90,10 +115,57 @@ export default function AccountFormScreen({ mode }: { mode: 'signup' | 'login' }
             textContentType="name"
             returnKeyType="next"
             submitBehavior="submit"
-            onSubmitEditing={() => form.focus('email')}
+            onSubmitEditing={() => form.focus('phoneNumber')}
             editable={!form.busy}
           />
         )}
+      {(isSignup || profileRequired.length > 0) && <>
+      {!isSignup && <AuthNotice text="Add the missing profile detail(s) once to complete your existing account. No phone verification code will be sent." />}
+      {(isSignup || profileRequired.includes('phoneNumber')) && <>
+      <AuthField
+        label="Indian mobile number"
+        placeholder="+91 9876543210"
+        value={phoneNumber}
+        inputRef={(node) => form.register('phoneNumber', node)}
+        error={errorFor('phoneNumber')}
+        onChangeText={(value) => {
+          setPhoneNumber(value);
+          form.clearField('phoneNumber');
+        }}
+        onBlur={() => blur('phoneNumber')}
+        onFocus={() => form.instruct('phoneNumber', 'Enter your Indian mobile number. We will not send a phone verification code.')}
+        keyboardType="phone-pad"
+        autoComplete="tel"
+        textContentType="telephoneNumber"
+        maxLength={16}
+        returnKeyType="next"
+        submitBehavior="submit"
+        onSubmitEditing={() => form.focus('dateOfBirth')}
+        editable={!form.busy}
+      />
+      </>}
+      {(isSignup || profileRequired.includes('dateOfBirth')) && <>
+      <AuthField
+        label="Date of birth"
+        placeholder="YYYY-MM-DD"
+        value={dateOfBirth}
+        inputRef={(node) => form.register('dateOfBirth', node)}
+        error={errorFor('dateOfBirth')}
+        onChangeText={(value) => {
+          setDateOfBirth(value);
+          form.clearField('dateOfBirth');
+        }}
+        onBlur={() => blur('dateOfBirth')}
+        onFocus={() => form.instruct('dateOfBirth', 'Enter your date of birth using year, month, and day.')}
+        keyboardType="numbers-and-punctuation"
+        maxLength={10}
+        returnKeyType="next"
+        submitBehavior="submit"
+        onSubmitEditing={() => form.focus(isSignup ? 'email' : 'password')}
+        editable={!form.busy}
+      />
+      </>}
+      </>}
         <AuthField
           label={t('email')}
           placeholder="you@example.com"
@@ -196,7 +268,7 @@ export default function AccountFormScreen({ mode }: { mode: 'signup' | 'login' }
           label={form.busy ? 'Sending verification code…' : isSignup ? 'Create account' : 'Log in'}
           busy={form.busy}
           onPress={submit}
-          hint="Validates your details, then sends a six digit email verification code"
+          hint="Validates your details, then sends a six digit email verification code. No phone verification code is sent."
         />
         <Text style={{ color: authTheme.muted, textAlign: 'center', fontSize: 12, lineHeight: 19 }}>
           Your email is verified before you enter the app.

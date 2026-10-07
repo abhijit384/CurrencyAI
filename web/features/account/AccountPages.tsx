@@ -240,7 +240,28 @@ function HistoryContent() {
   );
 }
 export function Profile() {
-  const { user } = useAuth();
+  const { user, refresh } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [name, setName] = useState(user?.name ?? '');
+  const [phoneNumber, setPhoneNumber] = useState(user?.phoneNumber ?? '');
+  const [dateOfBirth, setDateOfBirth] = useState(user?.dateOfBirth ?? '');
+  const save = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await api.updateProfile(name, phoneNumber, dateOfBirth);
+      await refresh();
+      setNotice('Your profile details have been saved. No phone verification code was sent.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not save your profile.');
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <Protected>
       <div className="content-page page-width">
@@ -250,17 +271,32 @@ export function Profile() {
           <p>Your existing CurrencyAI account, shared with Android.</p>
         </div>
         <section className="glass-card">
+          <form className="profile-form" onSubmit={(event) => void save(event)} aria-busy={busy}>
+            <div className="field">
+              <label htmlFor="profile-name">Full name</label>
+              <input id="profile-name" value={name} onChange={(event) => setName(event.target.value)} minLength={2} maxLength={80} required />
+            </div>
+            <div className="field">
+              <label htmlFor="profile-phone">Indian mobile number</label>
+              <input id="profile-phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="+91 9876543210" pattern="(?:[+]91[ ]?|91)?[6-9][0-9]{9}" value={phoneNumber} onChange={(event) => setPhoneNumber(event.target.value)} required />
+              <small>Unique to your account. We do not send phone verification codes.</small>
+            </div>
+            <div className="field">
+              <label htmlFor="profile-dob">Date of birth</label>
+              <input id="profile-dob" type="date" autoComplete="bday" max={new Date().toISOString().slice(0, 10)} value={dateOfBirth} onChange={(event) => setDateOfBirth(event.target.value)} required />
+            </div>
+            {error && <p className="error-state" role="alert">{error}</p>}
+            {notice && <p className="success-state" role="status">{notice}</p>}
+            <button className="button primary" disabled={busy}>
+              {busy ? 'Saving…' : 'Save profile details'}
+            </button>
+          </form>
           <dl className="profile-dl">
-            <dt>Full name</dt>
-            <dd>{user?.name}</dd>
             <dt>Email</dt>
             <dd>{user?.email}</dd>
             <dt>Verification</dt>
             <dd>{user?.emailVerified ? 'Email verified' : 'Not verified'}</dd>
           </dl>
-          <p className="fine-print">
-            Profile editing is not currently supported by the account API.
-          </p>
           <Link className="text-link" href="/forgot-password">
             Reset your password <Icon name="arrow" />
           </Link>

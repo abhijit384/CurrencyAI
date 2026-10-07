@@ -17,6 +17,8 @@ interface User {
   name: string;
   email: string;
   emailVerified: boolean;
+  phoneNumber: string | null;
+  dateOfBirth: string | null;
 }
 export interface OtpChallenge {
   challengeId: string;
@@ -28,13 +30,27 @@ export type OtpPurpose = 'signup' | 'login';
 interface AuthValue {
   user: User | null;
   loading: boolean;
-  login: (email: string, password: string, signal?: AbortSignal) => Promise<OtpChallenge>;
+  login: (
+    email: string,
+    password: string,
+    phoneNumber?: string,
+    dateOfBirth?: string,
+    signal?: AbortSignal,
+  ) => Promise<OtpChallenge>;
   signup: (
     name: string,
     email: string,
     password: string,
+    phoneNumber: string,
+    dateOfBirth: string,
     signal?: AbortSignal,
   ) => Promise<OtpChallenge>;
+  updateProfile: (
+    name: string,
+    phoneNumber: string,
+    dateOfBirth: string,
+    signal?: AbortSignal,
+  ) => Promise<void>;
   verifyOtp: (
     purpose: OtpPurpose,
     challengeId: string,
@@ -93,10 +109,15 @@ export function AuthProvider({ children }: PropsWithChildren) {
     () => ({
       user,
       loading,
-      login: (email, password, signal) =>
-        post('/auth/login', { email: normalizeEmail(email), password }, signal),
-      signup: (name, email, password, signal) =>
-        post('/auth/signup', { name: name.trim(), email: normalizeEmail(email), password }, signal),
+      login: (email, password, phoneNumber, dateOfBirth, signal) =>
+        post('/auth/login', { email: normalizeEmail(email), password, phoneNumber, dateOfBirth }, signal),
+      signup: (name, email, password, phoneNumber, dateOfBirth, signal) =>
+        post('/auth/signup', { name: name.trim(), email: normalizeEmail(email), password, phoneNumber, dateOfBirth }, signal),
+      updateProfile: async (name, phoneNumber, dateOfBirth, signal) => {
+        const result = await post<{ user: User }>('/auth/profile', { name: name.trim(), phoneNumber, dateOfBirth }, signal);
+        checkActive(signal);
+        setUser(result.user);
+      },
       verifyOtp: async (purpose, challengeId, code, signal) => {
         const path = purpose === 'signup' ? '/auth/signup/verify-otp' : '/auth/login/verify-otp';
         const result = await post<{ token: string; user: User }>(

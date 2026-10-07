@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { api } from '@/services/api';
+import { api, ApiError } from '@/services/api';
 import { useAuth } from '@/components/Providers';
 import { Icon } from '@/components/Icon';
 import { Loading } from '@/components/States';
@@ -85,6 +85,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [matchLabel, setMatchLabel] = useState('');
+  const [profileRequired, setProfileRequired] = useState<('phoneNumber' | 'dateOfBirth')[]>([]);
   const [challenge, setChallenge] = useState<{
     emailHint: string;
     purpose: string;
@@ -149,10 +150,15 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
     setBusy(true);
     try {
       if (mode === 'login') {
-        await api.login(text('email'), text('loginPassword'));
+        await api.login(
+          text('email'),
+          text('loginPassword'),
+          profileRequired.includes('phoneNumber') ? text('phoneNumber') : undefined,
+          profileRequired.includes('dateOfBirth') ? text('dateOfBirth') : undefined,
+        );
         router.push('/verify');
       } else if (mode === 'signup') {
-        await api.signup(text('name'), text('email'), text('password'));
+        await api.signup(text('name'), text('email'), text('password'), text('phoneNumber'), text('dateOfBirth'));
         router.push('/verify');
       } else if (mode === 'forgot-password') {
         await api.forgot(text('email'));
@@ -171,6 +177,16 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
         setMatchLabel('');
       }
     } catch (error) {
+      if (mode === 'login' && error instanceof ApiError && error.code === 'PROFILE_DETAILS_REQUIRED') {
+        const details = error.details as { missingFields?: unknown } | undefined;
+        setProfileRequired(
+          Array.isArray(details?.missingFields)
+            ? details.missingFields.filter((field): field is 'phoneNumber' | 'dateOfBirth' => field === 'phoneNumber' || field === 'dateOfBirth')
+            : ['phoneNumber', 'dateOfBirth'],
+        );
+        setError('Add the missing profile detail(s) once to complete your existing account. No phone verification code will be sent.');
+        return;
+      }
       setError(error instanceof Error ? error.message : 'This action could not be completed.');
     } finally {
       setBusy(false);
@@ -265,6 +281,36 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
               </div>
             )}
             {mode === 'login' && <PasswordField name="loginPassword" label="Password" />}
+            {['login', 'signup'].includes(mode) && (mode === 'signup' || profileRequired.includes('phoneNumber')) && (
+              <div className="field">
+                <label htmlFor="phoneNumber">Indian mobile number</label>
+                <input
+                  id="phoneNumber"
+                  name="phoneNumber"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  placeholder="+91 9876543210"
+                  pattern="(?:[+]91[ ]?|91[ ]?)?[6-9][0-9]{9}"
+                  title="Enter a valid Indian mobile number."
+                  required
+                />
+                <small>Unique to your account. We do not send phone verification codes.</small>
+              </div>
+            )}
+            {['login', 'signup'].includes(mode) && (mode === 'signup' || profileRequired.includes('dateOfBirth')) && (
+              <div className="field">
+                <label htmlFor="dateOfBirth">Date of birth</label>
+                <input
+                  id="dateOfBirth"
+                  name="dateOfBirth"
+                  type="date"
+                  max={new Date().toISOString().slice(0, 10)}
+                  autoComplete="bday"
+                  required
+                />
+              </div>
+            )}
             {['signup', 'reset-password'].includes(mode) && (
               <>
                 <PasswordField

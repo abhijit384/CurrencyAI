@@ -98,11 +98,12 @@ function ScanResult() {
       ? 'Scan Another Note'
       : t('scanAgain');
   const resultText = `${announcement} Choose ${primaryLabel} to check another note.`;
+  const announceResult = settings.autoReadResults || decision?.status === 'MULTIPLE_NOTES';
   const priority =
     security?.assessment === 'SUSPICIOUS' ? ('CRITICAL' as const) : ('RESULT' as const);
   const voice = useScreenVoice(
     'result',
-    decision && settings.autoReadResults
+    decision && announceResult
       ? resultText
       : `Scan result. Choose Repeat result to hear this result, or ${primaryLabel} to check another note.`,
     state.scanId ?? undefined,
@@ -139,7 +140,14 @@ function ScanResult() {
   };
 
   const save = async () => {
-    if (!decision || saveState !== 'idle' || !['VISUALLY_CONSISTENT','SUSPICIOUS','SPECIMEN_OR_SAMPLE'].includes(security?.assessment ?? '')) return;
+    if (
+      !decision ||
+      saveState !== 'idle' ||
+      !['VISUALLY_CONSISTENT', 'SUSPICIOUS', 'SPECIMEN_OR_SAMPLE'].includes(
+        security?.assessment ?? '',
+      )
+    )
+      return;
     const transaction = getTransaction(state.scanId);
     if (!transaction) return;
     setSaveState('saving');
@@ -154,7 +162,10 @@ function ScanResult() {
           status: decision.status,
           predictionMode: decision.predictionMode,
           visualAssistance: security?.status ?? 'ANALYSIS_UNAVAILABLE',
-          geminiResult: {status: specimen ? 'SPECIMEN' : security?.assessment === 'SUSPICIOUS' ? 'FAKE' : 'REAL', reasons:resultReasons(security)},
+          geminiResult: {
+            status: specimen ? 'SPECIMEN' : security?.assessment === 'SUSPICIOUS' ? 'FAKE' : 'REAL',
+            reasons: resultReasons(security),
+          },
         }),
       });
       if (transaction.isCurrent('save-history') && voice.isCurrent()) {
@@ -410,7 +421,10 @@ function ScanResult() {
               </Text>
             </Pressable>
           ) : null}
-          {success && ['VISUALLY_CONSISTENT','SUSPICIOUS','SPECIMEN_OR_SAMPLE'].includes(security?.assessment ?? '') ? (
+          {success &&
+          ['VISUALLY_CONSISTENT', 'SUSPICIOUS', 'SPECIMEN_OR_SAMPLE'].includes(
+            security?.assessment ?? '',
+          ) ? (
             <Pressable
               accessibilityRole="button"
               style={styles.secondaryButton}

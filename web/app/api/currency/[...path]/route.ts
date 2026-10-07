@@ -93,6 +93,7 @@ async function handle(req: NextRequest, path: string) {
     const map: Record<string, string> = {
       'auth/login': '/auth/login',
       'auth/signup': '/auth/signup',
+      'auth/profile': '/auth/profile',
       'auth/password/forgot': '/auth/password/forgot',
       scan: '/web/scan',
       history: '/web/history',
@@ -120,7 +121,7 @@ async function handle(req: NextRequest, path: string) {
     }
   }
   if (!target) return respond({ code: 'NOT_FOUND' }, 404);
-  const privateRoute = ['/auth/me', '/web/scan', '/web/history'].includes(target);
+  const privateRoute = ['/auth/me', '/auth/profile', '/web/scan', '/web/history'].includes(target);
   const token = jar.get('currencyai_session')?.value;
   if (privateRoute && !token) return respond({ code: 'UNAUTHORIZED' }, 401);
   const origin = process.env.CURRENCYAI_API_URL || 'http://127.0.0.1:5000';
@@ -150,8 +151,15 @@ async function handle(req: NextRequest, path: string) {
     const value = parsed.data;
     if (!response.ok) {
       if (response.status === 401 && privateRoute) jar.delete('currencyai_session');
+      const profileDetails = value.code === 'PROFILE_DETAILS_REQUIRED' ? value.details : undefined;
+      const missingFields = z
+        .object({ missingFields: z.array(z.enum(['phoneNumber', 'dateOfBirth'])).max(2) })
+        .safeParse(profileDetails);
       return respond(
-        { code: typeof value.code === 'string' ? value.code : 'API_UNAVAILABLE' },
+        {
+          code: typeof value.code === 'string' ? value.code : 'API_UNAVAILABLE',
+          ...(missingFields.success ? { details: missingFields.data } : {}),
+        },
         response.status,
       );
     }

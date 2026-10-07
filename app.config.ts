@@ -5,7 +5,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   name: 'CurrencyAI',
   slug: 'currencyai',
   owner: 'abhijit4141s-team',
-  version: '1.0.3',
+  version: '1.0.4',
   orientation: 'portrait',
   scheme: 'currencyai',
   userInterfaceStyle: 'dark',
@@ -27,7 +27,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: 'com.currencyai.mobile',
-    versionCode: 4,
+    versionCode: 5,
     adaptiveIcon: {
       foregroundImage: './assets/images/android-icon-foreground.png',
       backgroundColor: '#07110D',
@@ -44,13 +44,19 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       'expo-splash-screen',
       {
-        image: './assets/images/splash-icon.png',
+        image: './assets/images/icon.png',
         resizeMode: 'contain',
         backgroundColor: '#07110D',
       },
     ],
     ['expo-camera', { cameraPermission: 'Allow CurrencyAI to identify currency notes.' }],
-    ['expo-image-picker', { photosPermission: 'Choose one currency-note image for analysis.', microphonePermission: false }],
+    [
+      'expo-image-picker',
+      {
+        photosPermission: 'Choose one currency-note image for analysis.',
+        microphonePermission: false,
+      },
+    ],
     ['expo-secure-store', { configureAndroidBackup: true }],
     'react-native-fast-tflite',
   ],

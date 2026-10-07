@@ -107,19 +107,12 @@ function App({
     </SceneContext.Provider>
   );
 }
-function deferredVoices() {
-  let resolve!: (value: unknown[]) => void;
-  const promise = new Promise<unknown[]>((done) => {
-    resolve = done;
-  });
-  state.voices.mockImplementation(() => promise);
-  return () => resolve([{ identifier: 'en-IN' }]);
-}
 function activity(value: string | null) {
   state.appState = value;
   for (const listener of state.events.get('change') ?? []) listener();
 }
-const homeCalls = () => state.speak.mock.calls.filter(([text]) => String(text).endsWith(voiceStrings.home));
+const homeCalls = () =>
+  state.speak.mock.calls.filter(([text]) => String(text).endsWith(voiceStrings.home));
 let mounted: ReturnType<typeof renderHooks> | undefined;
 beforeEach(() => {
   vi.stubGlobal('__DEV__', true);
@@ -159,10 +152,9 @@ describe('Home intro belongs to authenticated focus, not startup timing', () => 
       voiceStrings.login,
     ]);
   });
-  it('B: waits for restored auth, settled route and native readiness, then speaks once', async () => {
+  it('B: waits for restored auth and settled route, then speaks without waiting for a voice-list query', async () => {
     state.loading = true;
     state.user = null;
-    const nativeReady = deferredVoices();
     mounted = renderHooks(<App route="/" />);
     await mounted.settle();
     expect(facade.owner).toBeNull();
@@ -174,10 +166,8 @@ describe('Home intro belongs to authenticated focus, not startup timing', () => 
     mounted.update(<App />);
     await mounted.settle();
     expect(facade.owner?.screen).toBe('home');
-    expect(homeCalls()).toHaveLength(0);
-    nativeReady();
-    await mounted.settle();
     expect(homeCalls()).toHaveLength(1);
+    expect(state.voices).not.toHaveBeenCalled();
     expect(voiceGuidance.isCurrent(facade.owner)).toBe(true);
   });
   it('C: rerender, profile and settings updates do not repeat the focus intro', async () => {
@@ -198,18 +188,19 @@ describe('Home intro belongs to authenticated focus, not startup timing', () => 
     await mounted.settle();
     expect(homeCalls()).toHaveLength(2);
   });
-  it('D: pending Home is discarded after immediate Scan navigation', async () => {
-    const nativeReady = deferredVoices();
+  it('D: a dispatched Home intro is stopped when immediately navigating to Scan', async () => {
     mounted = renderHooks(<App />);
     await mounted.settle();
     const staleOwner = facade.owner;
     homeFocused = false;
     mounted.update(<App route="/scan/camera" other="camera" />);
-    nativeReady();
     await mounted.settle();
-    expect(homeCalls()).toHaveLength(0);
+    expect(homeCalls()).toHaveLength(1);
     expect(voiceGuidance.isCurrent(staleOwner)).toBe(false);
-    expect(state.speak.mock.calls.map(([text]) => text)).toEqual(['camera intro']);
+    expect(state.speak.mock.calls.map(([text]) => text)).toEqual([
+      expect.stringContaining(voiceStrings.home),
+      'camera intro',
+    ]);
   });
   it('E: manual navigation back starts a fresh Home focus and speaks once', async () => {
     mounted = renderHooks(<App />);
@@ -225,16 +216,17 @@ describe('Home intro belongs to authenticated focus, not startup timing', () => 
     expect(homeCalls()).toHaveLength(2);
   });
   it('F: logout gives Login ownership and cancels late Home', async () => {
-    const nativeReady = deferredVoices();
     mounted = renderHooks(<App />);
     await mounted.settle();
     state.user = null;
     homeFocused = false;
     mounted.update(<App route="/auth/login" other="login" />);
-    nativeReady();
     await mounted.settle();
-    expect(homeCalls()).toHaveLength(0);
-    expect(state.speak.mock.calls.map(([text]) => text)).toEqual([voiceStrings.login]);
+    expect(homeCalls()).toHaveLength(1);
+    expect(state.speak.mock.calls.map(([text]) => text)).toEqual([
+      expect.stringContaining(voiceStrings.home),
+      voiceStrings.login,
+    ]);
   });
   it('brief background/foreground does not replay a delivered Home intro', async () => {
     mounted = renderHooks(<App />);
@@ -256,28 +248,23 @@ describe('Home intro belongs to authenticated focus, not startup timing', () => 
     await mounted.settle();
     expect(homeCalls()).toHaveLength(1);
   });
-  it('a backgrounded pending intro uses the new owner when foregrounded', async () => {
-    const nativeReady = deferredVoices();
+  it('a delivered intro remains stopped after backgrounding and foregrounding', async () => {
     mounted = renderHooks(<App />);
     await mounted.settle();
     const originalOwner = facade.owner;
     activity('background');
     await mounted.settle();
-    nativeReady();
-    await mounted.settle();
-    expect(homeCalls()).toHaveLength(0);
+    expect(homeCalls()).toHaveLength(1);
     activity('active');
     await mounted.settle();
     expect(facade.owner?.id).not.toBe(originalOwner?.id);
     expect(homeCalls()).toHaveLength(1);
   });
-  it('Stop during native initialization suppresses deferred automatic speech', async () => {
-    const nativeReady = deferredVoices();
+  it('Stop interrupts immediately dispatched automatic speech', async () => {
     mounted = renderHooks(<App />);
     await mounted.settle();
     facade.stop();
-    nativeReady();
     await mounted.settle();
-    expect(homeCalls()).toHaveLength(0);
+    expect(homeCalls()).toHaveLength(1);
   });
 });

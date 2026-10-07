@@ -247,73 +247,78 @@ export default function CameraScreen() {
       </Screen>
     );
   return (
-    <View
-      style={styles.container}
-      onLayout={({ nativeEvent }) =>
-        setPreview({ width: nativeEvent.layout.width, height: nativeEvent.layout.height })
-      }
-    >
-      {voice.active ? (
-        <CameraView
-          ref={camera}
-          style={StyleSheet.absoluteFill}
-          facing="back"
-          ratio="4:3"
-          pictureSize={pictureSize}
-          onCameraReady={async () => {
-            setCameraReady(true);
-            const sizes = await camera.current?.getAvailablePictureSizesAsync();
-            const matching = sizes?.filter((size) => {
-              const [w, h] = size.split('x').map(Number);
-              return w && h && Math.abs(Math.max(w, h) / Math.min(w, h) - 4 / 3) < 0.02;
-            });
-            matching?.sort((a, b) => {
-              const area = (s: string) =>
-                s
-                  .split('x')
-                  .map(Number)
-                  .reduce((x, y) => x * y, 1);
-              return area(b) - area(a);
-            });
-            if (voice.isCurrent() && matching?.[0]) setPictureSize(matching[0]);
-          }}
-          onMountError={() => {
-            setCameraReady(false);
-            voice.error('The camera could not start. Go back and open the scanner again.');
-          }}
-          animateShutter={!settings.reducedMotion}
-          enableTorch={torch}
-          mode="picture"
-        />
-      ) : null}
-      {guide ? (
-        <View
-          pointerEvents="none"
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          style={{
-            position: 'absolute',
-            left: guide.x,
-            top: guide.y,
-            width: guide.width,
-            height: guide.height,
-            borderWidth: 4,
-            borderColor: '#fff',
-            borderRadius: 12,
-          }}
-        />
-      ) : null}
-      <View style={styles.guidance}>
-        <Text style={styles.guidanceText}>
-          {busy
-            ? t('takingPicture')
-            : countdown !== null
-              ? `Capture in ${countdown} seconds. Hold steady.`
-              : cameraVoiceCopy[guidanceState]}
-        </Text>
+    <View style={styles.container}>
+      <View
+        style={styles.cameraStage}
+        onLayout={({ nativeEvent }) =>
+          setPreview({ width: nativeEvent.layout.width, height: nativeEvent.layout.height })
+        }
+      >
+        {voice.active ? (
+          <CameraView
+            ref={camera}
+            style={StyleSheet.absoluteFill}
+            facing="back"
+            ratio="4:3"
+            pictureSize={pictureSize}
+            onCameraReady={async () => {
+              setCameraReady(true);
+              const sizes = await camera.current?.getAvailablePictureSizesAsync();
+              const matching = sizes?.filter((size) => {
+                const [w, h] = size.split('x').map(Number);
+                return w && h && Math.abs(Math.max(w, h) / Math.min(w, h) - 4 / 3) < 0.02;
+              });
+              matching?.sort((a, b) => {
+                const area = (s: string) =>
+                  s
+                    .split('x')
+                    .map(Number)
+                    .reduce((x, y) => x * y, 1);
+                return area(b) - area(a);
+              });
+              if (voice.isCurrent() && matching?.[0]) setPictureSize(matching[0]);
+            }}
+            onMountError={() => {
+              setCameraReady(false);
+              voice.error('The camera could not start. Go back and open the scanner again.');
+            }}
+            animateShutter={!settings.reducedMotion}
+            enableTorch={torch}
+            mode="picture"
+          />
+        ) : null}
+        {guide ? (
+          <View
+            pointerEvents="none"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={{
+              position: 'absolute',
+              left: guide.x,
+              top: guide.y,
+              width: guide.width,
+              height: guide.height,
+              borderWidth: 4,
+              borderColor: '#fff',
+              borderRadius: 12,
+            }}
+          />
+        ) : null}
+        <View style={styles.guidance}>
+          <Text style={styles.guidanceText}>
+            {busy
+              ? t('takingPicture')
+              : countdown !== null
+                ? `Capture in ${countdown} seconds. Hold steady.`
+                : cameraVoiceCopy[guidanceState]}
+          </Text>
+        </View>
       </View>
-      <ScrollView style={styles.controls} contentContainerStyle={{ gap: 8 }}>
-        <ScanUploadButtons />
+      <ScrollView
+        style={styles.controls}
+        contentContainerStyle={styles.controlsContent}
+        showsVerticalScrollIndicator
+      >
         <Pressable
           accessibilityRole="switch"
           accessibilityLabel={t('toggleFlash')}
@@ -379,12 +384,14 @@ export default function CameraScreen() {
           </DepthButton>
         ) : null}
         <RepeatInstruction voice={voice} />
+        <ScanUploadButtons />
       </ScrollView>
     </View>
   );
 }
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#000' },
+  cameraStage: { flex: 1, minHeight: 240, backgroundColor: '#000', overflow: 'hidden' },
   center: { justifyContent: 'center', gap: spacing.lg },
   message: { color: colors.text, fontSize: 20, textAlign: 'center' },
   preview: { flex: 1, borderRadius: 20, backgroundColor: '#000' },
@@ -392,7 +399,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   guidance: {
     position: 'absolute',
-    top: 70,
+    top: 16,
     left: 24,
     right: 24,
     backgroundColor: 'rgba(0,0,0,0.72)',
@@ -401,11 +408,18 @@ const styles = StyleSheet.create({
   },
   guidanceText: { color: '#fff', fontSize: 18, fontWeight: '700', textAlign: 'center' },
   controls: {
-    position: 'absolute',
-    bottom: 36,
-    left: 18,
-    right: 18,
-    maxHeight: '48%',
+    flexGrow: 0,
+    flexShrink: 1,
+    maxHeight: '42%',
+    backgroundColor: '#07110D',
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.16)',
+  },
+  controlsContent: {
+    gap: 8,
+    paddingHorizontal: 18,
+    paddingTop: 10,
+    paddingBottom: 16,
   },
   control: {
     minWidth: 88,

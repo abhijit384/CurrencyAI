@@ -5,6 +5,7 @@ export class ApiError extends Error {
     public code: string,
     message: string,
     public status: number,
+    public details?: unknown,
   ) {
     super(message);
   }
@@ -17,6 +18,8 @@ const messages: Record<string, string> = {
   OTP_EXPIRED: 'That code expired. Request a new one.',
   OTP_RESEND_COOLDOWN: 'Please wait before requesting another code.',
   EMAIL_IN_USE: 'An account already exists for this email.',
+  PHONE_IN_USE: 'This Indian mobile number is already linked to an account.',
+  PROFILE_DETAILS_REQUIRED: 'Add your Indian mobile number and date of birth once to complete your existing account.',
   EMAIL_DELIVERY_FAILED: 'We could not deliver the email. Please try again.',
   AUTH_RATE_LIMITED: 'Too many attempts. Please wait and try again.',
   DATABASE_UNAVAILABLE: 'The cloud database is temporarily unavailable. Please try again shortly.',
@@ -49,7 +52,7 @@ export async function request<T>(
     });
     const value: unknown = await response.json();
     if (!response.ok) {
-      const error = z.object({ code: z.string().optional() }).safeParse(value);
+      const error = z.object({ code: z.string().optional(), details: z.unknown().optional() }).safeParse(value);
       const code = error.success ? (error.data.code ?? 'API_UNAVAILABLE') : 'API_UNAVAILABLE';
       throw new ApiError(
         code,
@@ -58,6 +61,7 @@ export async function request<T>(
             ? 'Please log in again.'
             : 'This action could not be completed. Please try again.'),
         response.status,
+        error.success ? error.data.details : undefined,
       );
     }
     const parsed = schema.safeParse(value);
@@ -91,9 +95,12 @@ const challenge = z.object({
 export const api = {
   me: (signal?: AbortSignal) =>
     request('auth/me', z.object({ user: userSchema }), undefined, signal),
-  login: (email: string, password: string) => request('auth/login', challenge, { email, password }),
-  signup: (name: string, email: string, password: string) =>
-    request('auth/signup', challenge, { name, email, password }),
+  login: (email: string, password: string, phoneNumber?: string, dateOfBirth?: string) =>
+    request('auth/login', challenge, { email, password, phoneNumber, dateOfBirth }),
+  signup: (name: string, email: string, password: string, phoneNumber: string, dateOfBirth: string) =>
+    request('auth/signup', challenge, { name, email, password, phoneNumber, dateOfBirth }),
+  updateProfile: (name: string, phoneNumber: string, dateOfBirth: string) =>
+    request('auth/profile', z.object({ user: userSchema }), { name, phoneNumber, dateOfBirth }),
   forgot: (email: string) => request('auth/password/forgot', challenge, { email }),
   challenge: () =>
     request(

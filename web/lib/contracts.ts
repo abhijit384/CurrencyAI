@@ -4,6 +4,8 @@ export const userSchema = z.object({
   name: z.string(),
   email: z.string(),
   emailVerified: z.boolean(),
+  phoneNumber: z.string().nullable(),
+  dateOfBirth: z.string().nullable(),
 });
 export const statusSchema = z.enum(['REAL', 'FAKE', 'SPECIMEN', 'UNABLE_TO_VERIFY', 'INVALID', 'MULTIPLE_NOTES']);
 export const resultSchema = z
