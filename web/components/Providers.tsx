@@ -47,7 +47,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   }, []);
   return (
     <Context value={{ user, loading, refresh }}>
-      <WebVoiceGuidanceProvider>{children}</WebVoiceGuidanceProvider>
+      <WebVoiceGuidanceProvider user={user} authReady={!loading}>{children}</WebVoiceGuidanceProvider>
     </Context>
   );
 }

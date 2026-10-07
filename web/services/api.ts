@@ -23,6 +23,8 @@ const messages: Record<string, string> = {
   API_UNAVAILABLE: 'The CurrencyAI cloud service may still be starting. Please wait a moment and try again.',
   EMAIL_SERVICE_UNAVAILABLE: 'Email verification is temporarily unavailable. Please try again.',
   OFFLINE: 'CurrencyAI Web needs an internet connection for this analysis.',
+  RESULT_EXPIRED: 'This result expired. Please scan again before saving.',
+  RESULT_NOT_ELIGIBLE: 'Unverified results cannot be saved as verified scans.',
 };
 export async function request<T>(
   path: string,
@@ -117,6 +119,7 @@ export const api = {
     }),
   logout: () => request('auth/logout', z.object({ ok: z.boolean() }), {}),
   history: (signal?: AbortSignal) => request('history', historySchema, undefined, signal),
+  saveResult: (scanId: string) => request('history', z.object({ id: z.string() }), { scanId }),
   scan: (
     front: { imageBase64: string; width: number; height: number; mimeType: 'image/jpeg' },
     scanId: string,

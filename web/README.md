@@ -152,3 +152,12 @@ Run `npm run validate:download` after copying a new release. The predev/prebuild
 The current APK is 255,728,236 bytes (243.9 MiB). The previous deployment guidance suggests Vercel Hobby; its CLI source-upload limit is 100 MB, while Pro allows 1 GB ([official limits](https://vercel.com/docs/limits)). The APK exceeds the Hobby upload limit by itself. For that deployment, host the release in stable public HTTPS download storage, configure `NEXT_PUBLIC_ANDROID_APK_URL`, and rebuild. `.vercelignore` and `.gitignore` exclude the large local APK; the release master and local served copy remain intact. No production release URL or deployment has been created automatically.
 
 The existing v1.0.1 download filename contains an Android package reporting versionName 1.0.0 and versionCode 1. This pre-existing mismatch is disclosed under Verify download and tied to the exact verified checksum; Android was not modified. Full implementation and validation report: `../docs/WEB_VOICE_DOWNLOAD_REPORT.md`.
+
+## Android release hosting on Vercel
+
+Set these environment variables for the website, then redeploy:
+
+- NEXT_PUBLIC_ANDROID_APK_URL=https://github.com/abhijit384/CurrencyAI-Releases/releases/latest/download/CurrencyAI-v1.0.1.apk
+- NEXT_PUBLIC_ANDROID_VERSION=1.0.1
+
+A valid external HTTPS APK URL is used by every Android download button. The build does not fetch it or require an APK in public/downloads. Release availability should be checked separately. Without a valid external URL, the default local public/downloads/CurrencyAI-v1.0.1.apk must exist. APK files stay ignored by Git. Public variables are captured at build time, so redeploy after changing them.

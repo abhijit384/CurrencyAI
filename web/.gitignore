@@ -8,3 +8,5 @@ test-results/
 
 # Release binaries remain local or in external download storage.
 /public/downloads/*.apk
+/public/pdf.worker.min.mjs
+/.lint-current.log

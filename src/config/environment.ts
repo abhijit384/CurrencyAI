@@ -1,15 +1,17 @@
 import Constants from 'expo-constants';
 
-const DEFAULT_DEVELOPMENT_API_URL = 'http://127.0.0.1:5000';
+const IS_DEVELOPMENT = typeof __DEV__ === 'undefined' || __DEV__;
+const DEFAULT_API_URL = IS_DEVELOPMENT ? 'http://127.0.0.1:5000' : 'https://currencyai-5lac.onrender.com';
 
 function normalizeUrl(value: string | undefined) {
   const candidate = value?.trim().replace(/\/+$/, '');
-  if (!candidate || candidate.includes('YOUR_PC_LAN_IP')) return DEFAULT_DEVELOPMENT_API_URL;
+  if (!candidate || candidate.includes('YOUR_PC_LAN_IP')) return DEFAULT_API_URL;
   if (!/^https?:\/\//i.test(candidate)) {
-    if (__DEV__)
+    if (IS_DEVELOPMENT)
       console.warn('[CurrencyAI Config] Ignoring invalid API URL. Expected an http(s) URL.');
-    return DEFAULT_DEVELOPMENT_API_URL;
+    return DEFAULT_API_URL;
   }
+  if (!IS_DEVELOPMENT && !/^https:\/\//i.test(candidate)) return DEFAULT_API_URL;
   return candidate;
 }
 

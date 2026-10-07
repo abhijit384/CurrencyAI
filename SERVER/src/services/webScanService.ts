@@ -4,7 +4,9 @@ import { analyzeVisualSecurity } from './visualSecurityService.js';
 import { imageSchema } from '../validators/security.js';
 import type { GeminiFailureCategory } from './geminiFailure.js';
 import { trackGeminiOperation } from './geminiUsage.js';
-export type WebStatus = 'REAL' | 'FAKE' | 'SPECIMEN' | 'UNABLE_TO_VERIFY' | 'INVALID';
+import { webHasMultipleNotes } from './webNoteRegions.js';
+import { MULTIPLE_NOTE_MESSAGE } from './noteRegions.js';
+export type WebStatus = 'REAL' | 'FAKE' | 'SPECIMEN' | 'UNABLE_TO_VERIFY' | 'INVALID' | 'MULTIPLE_NOTES';
 export interface WebScanResult {
   scanId: string;
   denomination: number | null;
@@ -40,6 +42,8 @@ export async function scanWebImage(
     message: 'The denomination could not be resolved. Try a clearer photo.',
   };
   let failure: GeminiFailureCategory | undefined;
+  if (await webHasMultipleNotes(front.imageBase64))
+    return { ...base, status: 'MULTIPLE_NOTES', reasons: [MULTIPLE_NOTE_MESSAGE], message: MULTIPLE_NOTE_MESSAGE };
   const output = await trackGeminiOperation(() =>
     analyzeDenominationEvidence(
       { front, predictions: [], ocr: null, quality: unknownQuality },

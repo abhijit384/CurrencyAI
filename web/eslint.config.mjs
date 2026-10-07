@@ -4,5 +4,5 @@ import ts from 'eslint-config-next/typescript';
 export default defineConfig([
   ...next,
   ...ts,
-  globalIgnores(['.next/**', 'playwright-report/**', 'test-results/**', 'next-env.d.ts']),
+  globalIgnores(['.next/**', '.tmp/**', 'playwright-report/**', 'test-results/**', 'next-env.d.ts', 'public/pdf.worker.min.mjs']),
 ]);

@@ -6,10 +6,20 @@ import { imageSchema } from '../validators/security.js';
 import { scanWebImage } from '../services/webScanService.js';
 import { runGeminiUsageScope, completeGeminiUsage } from '../services/geminiUsage.js';
 import { securityRequestGate } from '../services/securityRequestGate.js';
-import { historyRepository } from '../repositories/historyRepository.js';
+import { rememberWebResult, saveWebResult } from '../services/webResultStore.js';
 import { database } from '../config/database.js';
 export const webRoutes = Router();
 webRoutes.use(requireAuth);
+webRoutes.post('/history', async (req, res, next) => {
+  try {
+    const { scanId } = z.strictObject({ scanId: z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/) }).parse(req.body);
+    return res.status(201).json({ id: await saveWebResult(req.userId!, scanId) });
+  } catch (error) {
+    if (error instanceof Error && ['RESULT_EXPIRED','RESULT_NOT_ELIGIBLE'].includes(error.message))
+      return res.status(409).json({ code: error.message, message: error.message === 'RESULT_EXPIRED' ? 'This result expired. Please scan again before saving.' : 'Unverified results cannot be saved as verified scans.' });
+    next(error);
+  }
+});
 webRoutes.get('/history', async (req, res) => {
   const items = await database.all(
       'SELECT id, created_at as "createdAt", denomination, status, gemini_result as result, prediction_mode as "predictionMode" FROM history WHERE user_id=? ORDER BY created_at DESC LIMIT 100', req.userId!);
@@ -73,20 +83,8 @@ webRoutes.post('/scan', async (req, res, next) => {
       scanWebImage(front, scanId, controller.signal),
     );
     if (controller.signal.aborted || res.destroyed) return;
-    const id = await historyRepository.create(req.userId!, {
-      denomination: result.denomination ? String(result.denomination) : null,
-      confidenceLevel: result.denomination ? 'HIGH' : null,
-      status:
-        result.status === 'INVALID'
-          ? 'INVALID_CURRENCY_NOTE'
-          : result.denomination
-            ? 'SUCCESS_BY_MULTI_EVIDENCE'
-            : 'LOW_CONFIDENCE',
-      predictionMode: 'backend',
-      geminiResult: result,
-      visualAssistance: result.message,
-    });
-    return res.json({ ...result, historyId: id });
+    rememberWebResult(req.userId!, result);
+    return res.json(result);
   } catch (error) {
     if (!controller.signal.aborted) next(error);
   } finally {

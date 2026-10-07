@@ -35,7 +35,8 @@ describe('image preparation contract', () => {
   it.each(['image/jpeg', 'image/png', 'image/webp'])('accepts %s', (type) =>
     expect(() => validateImage({ type, size: 5000 })).not.toThrow(),
   );
-  it.each(['image/svg+xml', 'application/pdf', 'image/heic'])('rejects %s', (type) =>
+  it.each(['image/heic','image/heif','application/pdf'])('accepts supported upload %s', (type) => expect(()=>validateImage({type,size:5000})).not.toThrow());
+  it.each(['image/svg+xml', 'application/x-msdownload'])('rejects %s', (type) =>
     expect(() => validateImage({ type, size: 5000 })).toThrow(),
   );
   it('bounds file size', () =>

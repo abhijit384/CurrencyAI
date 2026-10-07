@@ -8,6 +8,7 @@ import type { History } from '@/lib/contracts';
 import { statusLabel } from '@/lib/contracts';
 import { Loading, ErrorState, EmptyState } from '@/components/States';
 import { Icon } from '@/components/Icon';
+import { greeting } from '@/lib/greeting';
 function HistoryItem({ item }: { item: History['history'][number] }) {
   return (
     <article className="history-item">
@@ -29,6 +30,11 @@ function useHistory() {
   const [data, setData] = useState<History | null>(null);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    const changed = () => setRevision(value => value + 1);
+    window.addEventListener('currencyai-history', changed);
+    return () => window.removeEventListener('currencyai-history', changed);
+  }, []);
   useEffect(() => {
     const controller = new AbortController();
     api
@@ -64,7 +70,7 @@ function DashboardContent() {
       <div className="account-heading">
         <div>
           <p className="eyebrow">YOUR CURRENCYAI</p>
-          <h1>Welcome back, {user?.name.split(' ')[0]}.</h1>
+          <h1>{greeting(user?.name)}.</h1>
           <p>Your everyday assistance, ready when you are.</p>
         </div>
         <Link className="text-link" href="/settings/accessibility">
@@ -140,7 +146,7 @@ function DashboardContent() {
         ) : (
           <EmptyState
             title="Your first result starts here."
-            copy="Scan a note and your result will appear in your private history."
+            copy="Scan a note, then choose Save Result to add it to your private history."
             href="/scan"
           />
         )}

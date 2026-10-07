@@ -128,7 +128,11 @@ describe('real auth hydration and index redirect into Home voice', () => {
     restore({ user: { id: '1', name: 'User', email: 'fixture@example.com', emailVerified: true } });
     await mounted.settle();
     expect(currentRoute).toBe('/home');
-    expect(native.speak.mock.calls.map(([text]) => text)).toEqual([voiceStrings.home]);
+    const homeGreeting = native.speak.mock.calls.map(([text]) => String(text));
+    expect(homeGreeting).toHaveLength(1);
+    const firstHomeGreeting = homeGreeting[0] ?? '';
+    expect(firstHomeGreeting).toContain('User.');
+    expect(firstHomeGreeting.endsWith(voiceStrings.home)).toBe(true);
     mounted.update(<App />);
     await mounted.settle();
     expect(native.speak).toHaveBeenCalledTimes(1);

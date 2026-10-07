@@ -43,7 +43,7 @@ async function mockApi(page: Page) {
 async function readyUpload(page: Page) {
   await mockApi(page);
   await page.goto('/scan');
-  await page.getByLabel('Upload image').setInputFiles(image);
+  await page.getByLabel('Upload image or document').setInputFiles(image);
   await expect(page.getByRole('button', { name: 'Analyze note' })).toBeVisible();
 }
 for (const width of [320, 375, 390, 430, 768, 1440, 1920])
@@ -228,12 +228,12 @@ test('camera permission failure retains photo/upload fallback', async ({ page })
   await mockApi(page);
   await page.goto('/scan');
   await page.getByRole('button', { name: 'Use camera' }).click();
-  await expect(page.locator('.error-state[role=alert]')).toContainText(
+  await expect(page.locator('p[role="alert"]')).toContainText(
     'Camera access is unavailable',
   );
   await expect(page.getByRole('button', { name: 'Take a phone photo' })).toBeVisible();
   await expect(page.locator('input[capture]')).toHaveAttribute('capture', 'environment');
-  await expect(page.getByLabel('Upload image')).toBeVisible();
+  await expect(page.getByLabel('Upload image or document')).toBeVisible();
 });
 test('live browser camera and capture path', async ({ page, context }) => {
   await context.grantPermissions(['camera']);
@@ -244,7 +244,7 @@ test('live browser camera and capture path', async ({ page, context }) => {
   await expect
     .poll(() => page.locator('video').evaluate((el) => (el as HTMLVideoElement).videoWidth))
     .toBeGreaterThan(0);
-  await page.getByRole('button', { name: 'Capture photo' }).click();
+  await page.getByRole('button', { name: 'Capture currency note' }).click();
   await expect(page.getByAltText('Your selected currency note')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Analyze note' })).toBeVisible();
 });
@@ -266,7 +266,7 @@ test('processing can cancel without a stale result appearing', async ({ page }) 
       .catch(() => {});
   });
   await page.getByRole('button', { name: 'Analyze note' }).click();
-  await expect(page.getByRole('heading', { name: 'Analyzing the note' })).toBeVisible();
+  await expect(page.getByRole('status')).toContainText('Analyzing the note');
   await page.getByRole('button', { name: 'Cancel scan' }).click();
   await page.waitForTimeout(1200);
   await expect(page.getByRole('article', { name: 'Scan result', exact: true })).toHaveCount(0);
@@ -275,7 +275,7 @@ test('offline state does not create a fabricated result', async ({ page, context
   await readyUpload(page);
   await context.setOffline(true);
   await expect(
-    page.getByText('CurrencyAI Web needs an internet connection for this analysis.', {
+    page.getByText('CurrencyAI Web needs an internet connection for analysis.', {
       exact: true,
     }),
   ).toBeVisible();
@@ -322,7 +322,7 @@ test('PWA manifest and offline shell are honest', async ({ request }) => {
     icons: unknown[];
   };
   expect(manifest.display).toBe('standalone');
-  expect(manifest.icons).toHaveLength(2);
+  expect(manifest.icons).toHaveLength(3);
   expect(await (await request.get('/offline.html')).text()).toContain(
     'needs an internet connection',
   );
@@ -342,13 +342,43 @@ test('BFF rejects cross-origin writes and unknown proxy targets', async ({ reque
 test('home and auth pass automated accessibility checks', async ({ page }) => {
   await mockApi(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  for (const route of ['/', '/signup', '/settings/accessibility']) {
-    await page.goto(route);
-    const audit = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
-      .analyze();
-    expect(audit.violations).toEqual([]);
+  for (const theme of ['light', 'dark']) {
+    await page.addInitScript((value) => localStorage.setItem('currencyai-theme', value), theme);
+    for (const route of ['/', '/signup', '/settings/accessibility']) {
+      await page.goto(route);
+      const audit = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+        .analyze();
+      expect(audit.violations).toEqual([]);
+    }
   }
+});
+test('Save Result is explicit, idempotent, and unavailable results stay out of history', async ({ page }) => {
+  await readyUpload(page);
+  let saves = 0;
+  await page.route('**/api/currency/scan', (route) => route.fulfill({ json: {
+    scanId: (route.request().postDataJSON() as { scanId:string }).scanId,
+    denomination: 100, status: 'REAL', reasons: ['Evidence'], limitations: [], message: 'Visual only',
+  }}));
+  await page.route('**/api/currency/history', (route) => {
+    if (route.request().method() === 'POST') { saves++; return route.fulfill({ json: { id: 'saved-result' } }); }
+    return route.fulfill({ json: { total: saves, history: [] } });
+  });
+  await page.getByRole('button', { name: 'Analyze note' }).click();
+  await page.getByRole('article', { name: 'Scan result' }).getByRole('button', { name: 'Save Result' }).click();
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeDisabled();
+  expect(saves).toBe(1);
+
+  await page.getByRole('button', { name: 'Scan another note' }).click();
+  await page.getByLabel('Upload image or document').setInputFiles(image);
+  await page.route('**/api/currency/scan', (route) => route.fulfill({ json: {
+    scanId: (route.request().postDataJSON() as { scanId:string }).scanId,
+    denomination: 100, status: 'UNABLE_TO_VERIFY', reasons: ['Unavailable'], limitations: [], message: 'Unable to verify',
+  }}));
+  await page.getByRole('button', { name: 'Analyze note' }).click();
+  await expect(page.getByRole('article', { name: 'Scan result' })).toContainText('UNABLE TO VERIFY');
+  await expect(page.getByRole('button', { name: 'Save Result' })).toHaveCount(0);
+  expect(saves).toBe(1);
 });
 test('all requested public pages and signed-out account states are reachable', async ({ page }) => {
   test.setTimeout(90000); // Eighteen sequential routes can include first-use development compilation.

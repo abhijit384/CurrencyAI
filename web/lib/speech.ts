@@ -1,5 +1,5 @@
 export type VoiceStatus = 'ready' | 'starting' | 'awaiting-interaction' | 'unavailable';
-type Guidance = { text: string; key: string; route: string; manual: boolean };
+type Guidance = { text: string; key: string; route: string; manual: boolean; greetingId?: string };
 export const screenGuidance: Record<string, string> = {
   '/': 'CurrencyAI. AI-powered Indian currency recognition and assistance. Select Scan a Note to begin.',
   '/scan': 'CurrencyAI scanner. Take a clear photo of one currency note or upload an image.',
@@ -27,6 +27,9 @@ export class WebVoiceManager {
   private enabled = false;
   private generation = 0;
   private seen = new Set<string>();
+  private greeted = new Set<string>();
+  private greeting: { id: string; text: string } | null = null;
+  setGreeting(value: { id: string; text: string } | null) { this.greeting = value; }
   private current: Guidance | null = null;
   private utterance: SpeechSynthesisUtterance | null = null;
   private pending: ReturnType<typeof setTimeout> | undefined;
@@ -79,7 +82,11 @@ export class WebVoiceManager {
       this.route = route;
     }
     const text = screenGuidance[route];
-    if (text) this.speak(text, 'screen:' + route);
+    const greet = (route === '/' || route === '/dashboard') && this.greeting && !this.greeted.has(this.greeting.id) ? this.greeting : null;
+    if (text) {
+      this.speak(greet ? greet.text + '. ' + text : text, 'screen:' + route);
+      if (greet && this.current) this.current.greetingId = greet.id;
+    }
   }
   announceStep(text: string, key: string, owner?: string) {
     this.speak(text, 'step:' + key, false, owner);
@@ -156,6 +163,7 @@ export class WebVoiceManager {
         this.started = true;
         this.starting = false;
         this.seen.add(guidance.key);
+        if (guidance.greetingId) this.greeted.add(guidance.greetingId);
         this.notify('ready');
       };
       utterance.onend = () => {

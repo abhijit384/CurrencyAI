@@ -16,3 +16,12 @@ export function validateAndroidApkUrl(value) {
     'Android APK URL must be a local /downloads/*.apk path or a public HTTPS APK URL.',
   );
 }
+
+// Invalid overrides fall back to the bundled release; build validation checks its file.
+export function resolveAndroidApkUrl(value) {
+  try {
+    return validateAndroidApkUrl(value || defaultAndroidApkUrl);
+  } catch {
+    return defaultAndroidApkUrl;
+  }
+}

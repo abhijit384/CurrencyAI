@@ -130,7 +130,7 @@ describe('isolated web scan adapter', () => {
     const response = await request(createApp()).post('/web/scan').send({ front, scanId: 'anon' });
     expect(response.status).toBe(401);
   });
-  it('saves real classified result and returns private history', async () => {
+  it('requires explicit saving, prevents duplicates, and returns private history', async () => {
     vi.spyOn(denomination, 'analyzeDenominationEvidence').mockResolvedValue({
       ...base,
       securityAssessment: {
@@ -149,16 +149,24 @@ describe('isolated web scan adapter', () => {
       .send({ front, scanId: 'saved-web' });
     expect(response.status).toBe(200);
     expect(response.body.status).toBe('SPECIMEN');
+    expect(response.body.historyId).toBeUndefined();
+    const before = await request(app).get('/web/history').set('Authorization','Bearer '+token);
+    expect(before.body.history).toHaveLength(0);
+    const saved = await request(app).post('/web/history').set('Authorization','Bearer '+token).send({scanId:'saved-web'});
+    expect(saved.status).toBe(201);
+    const duplicate = await request(app).post('/web/history').set('Authorization','Bearer '+token).send({scanId:'saved-web'});
+    expect(duplicate.body.id).toBe(saved.body.id);
     const history = await request(app)
       .get('/web/history')
       .set('Authorization', 'Bearer ' + token);
     expect(history.body.history[0].status).toBe('SPECIMEN');
+    expect(history.body.history).toHaveLength(1);
     expect(history.body.history[0]).not.toHaveProperty('imageBase64');
     const other = await request(app)
       .get('/web/history')
       .set('Authorization', 'Bearer ' + accessToken('web-other-fixture'));
     expect(
-      other.body.history.some((row: { id: string }) => row.id === response.body.historyId),
+      other.body.history.some((row: { id: string }) => row.id === saved.body.id),
     ).toBe(false);
   });
 });

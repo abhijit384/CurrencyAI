@@ -1,5 +1,5 @@
-const CACHE = 'currencyai-offline-v1';
-const SHELL = ['/offline.html', '/icon.svg'];
+const CACHE = 'currencyai-offline-v2';
+const SHELL = ['/offline.html', '/icon-192.png'];
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)));
   self.skipWaiting();

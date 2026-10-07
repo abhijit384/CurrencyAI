@@ -48,7 +48,7 @@ const en = {
   lowConfidence: 'Currency note detected, but denomination is uncertain.',
   unsupported2000Detected: '2000 rupee note detected. This denomination is not supported.',
   noCurrencyDetected: 'No supported currency note detected.',
-  multipleNotes: 'More than one note was detected. Please scan one note at a time.',
+  multipleNotes: 'Multiple currency notes detected. Please scan or upload one currency note at a time.',
   analysisUnavailable: 'Analysis is currently unavailable. Please try again later.',
   analysisFailed: 'The note could not be analyzed. Please try again.',
   invalidNote: 'Not a valid currency note',

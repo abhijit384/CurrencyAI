@@ -6,6 +6,8 @@ import { useScreenVoice, useVoiceEnvironment } from './VoiceGuidanceProvider';
 import { prepareHomeVoice, voiceGuidance } from './VoiceAssistantService';
 import { voiceStrings } from './voiceStrings';
 import type { VoiceMessage } from './VoiceGuidanceManager';
+import { greeting } from './greeting';
+const greetedAccounts = new Set<string>();
 
 const introduction: VoiceMessage = {
   key: 'INTRO',
@@ -60,6 +62,8 @@ export function useHomeVoice() {
     let pending = true;
     const currentSession = session.current;
     const owner = voice.owner;
+    const needsGreeting = Boolean(user && !greetedAccounts.has(user.id));
+    const homeIntroduction = { ...introduction, text: needsGreeting ? `${greeting(user?.name)}. ${introduction.text}` : introduction.text };
     const log = (action: string, voiceReady: boolean) => {
       if (__DEV__)
         console.info('[CurrencyAI VoiceLifecycle]', {
@@ -79,7 +83,7 @@ export function useHomeVoice() {
       if (currentSession?.current && !currentSession.narrated) log('HOME_INTRO_PENDING', false);
       return;
     }
-    voiceGuidance.remember(owner, introduction);
+    voiceGuidance.remember(owner, homeIntroduction);
     if (currentSession.narrated || !settings.voiceGuidance) return;
     log('HOME_INTRO_PENDING', false);
     void prepareHomeVoice().then((ready) => {
@@ -101,10 +105,11 @@ export function useHomeVoice() {
       }
       log('INTRO_REQUESTED', true);
       voiceGuidance.speak(owner, {
-        ...introduction,
+        ...homeIntroduction,
         onDispatched: () => {
           if (currentSession.current && voiceGuidance.isCurrent(owner))
             currentSession.narrated = true;
+          if (needsGreeting && user) greetedAccounts.add(user.id);
         },
       });
     });
@@ -124,6 +129,7 @@ export function useHomeVoice() {
     route,
     environment.ready,
     environment.route,
+    user,
   ]);
 
   const silenceAutomaticIntro = () => {

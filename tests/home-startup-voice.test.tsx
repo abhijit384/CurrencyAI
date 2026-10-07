@@ -119,7 +119,7 @@ function activity(value: string | null) {
   state.appState = value;
   for (const listener of state.events.get('change') ?? []) listener();
 }
-const homeCalls = () => state.speak.mock.calls.filter(([text]) => text === voiceStrings.home);
+const homeCalls = () => state.speak.mock.calls.filter(([text]) => String(text).endsWith(voiceStrings.home));
 let mounted: ReturnType<typeof renderHooks> | undefined;
 beforeEach(() => {
   vi.stubGlobal('__DEV__', true);

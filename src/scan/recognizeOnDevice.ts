@@ -4,6 +4,7 @@ import { ApiError } from '@/api/client';
 import { CurrencyDecisionEngine } from '@/decision/CurrencyDecisionEngine';
 import type { DecisionInput, RecognitionDecision } from '@/types/recognition';
 import { unknownAcceptableQuality } from '@/camera/ImageQualityAnalyzer';
+import { hasMultipleNotes } from '@/camera/MultipleNoteCheck';
 import { preprocessCurrencyImage } from '@/ml/CurrencyImagePreprocessor';
 import { currencyRecognitionModel, ensureCurrencyModelLoaded } from '@/ml/TFLiteCurrencyRecognitionModel';
 import { createTFLiteTrace, type ScanDiagnostics } from '@/ml/TFLiteDiagnostics';
@@ -41,6 +42,10 @@ export async function recognizeOnDevice(
   const scanId = transaction.scanId;
   const trace = createTFLiteTrace(scanId);
   let quality = unknownAcceptableQuality();
+  if (dimensions.width && dimensions.height && await transaction.work('noteCount', () => hasMultipleNotes(imageUri, dimensions.width!, dimensions.height!, transaction))) {
+    quality = { ...quality, multipleNotesLikely:true, reasonCodes:['MULTIPLE_NOTES'] };
+    return new CurrencyDecisionEngine().decide({scanId,ml:null,ocr:null,gemini:null,quality,predictionMode:'on-device',mlAvailable:true});
+  }
   trace.step('01 recognition-start', {
     uri: imageUri,
     width: dimensions.width,

@@ -3,13 +3,17 @@ import { useEffect } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CurrencyOrb, DepthButton, Screen, VoiceWave } from '@/components/ui';
 import { useHomeVoice } from '@/accessibility/useHomeVoice';
+import { useAuth } from '@/contexts/AuthContext';
+import { greeting } from '@/accessibility/greeting';
 import { RepeatInstruction } from '@/accessibility/VoiceControls';
 import { useSettings } from '@/contexts/SettingsContext';
 import { useScan } from '@/contexts/ScanContext';
 import { colors, spacing } from '@/theme';
 import { preloadCurrencyModel } from '@/ml/TFLiteCurrencyRecognitionModel';
+import { ScanUploadButtons } from '@/components/ScanUploadButtons';
 export default function Home() {
   const voice = useHomeVoice();
+  const { user } = useAuth();
   const { settings, t } = useSettings();
   const { resetScan } = useScan();
   useEffect(() => {
@@ -25,6 +29,7 @@ export default function Home() {
     <Screen>
       <ScrollView contentContainerStyle={{ flexGrow: 1, paddingBottom: spacing.lg }}>
         <View style={styles.header}>
+          <Text style={styles.subtitle} accessibilityRole="text">{greeting(user?.name)}</Text>
           <Text style={styles.eyebrow}>{t('productEyebrow')}</Text>
           <Text accessibilityRole="header" style={styles.title}>
             {t('appName')}
@@ -53,6 +58,7 @@ export default function Home() {
             {t('scanCurrency')}
           </DepthButton>
           <Text style={styles.scanHint}>{t('scanHint')}</Text>
+          <ScanUploadButtons />
         </View>
         <View style={styles.links}>
           {destinations.map(([label, href, description]) => (

@@ -3,9 +3,9 @@ import verifiedPackage from './android-package-verification.json';
 import {
   defaultAndroidApkUrl,
   defaultAndroidVersion,
-  validateAndroidApkUrl,
+  resolveAndroidApkUrl,
 } from './androidReleaseConfig.mjs';
-export const androidApkUrl = validateAndroidApkUrl(
+export const androidApkUrl = resolveAndroidApkUrl(
   process.env.NEXT_PUBLIC_ANDROID_APK_URL ||
     process.env.NEXT_PUBLIC_ANDROID_DOWNLOAD_URL ||
     defaultAndroidApkUrl,

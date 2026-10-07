@@ -5,7 +5,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   name: 'CurrencyAI',
   slug: 'currencyai',
   owner: 'abhijit4141s-team',
-  version: '1.0.0',
+  version: '1.0.3',
   orientation: 'portrait',
   scheme: 'currencyai',
   userInterfaceStyle: 'dark',
@@ -22,10 +22,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     infoPlist: {
       NSCameraUsageDescription:
         'CurrencyAI uses the camera to identify supported Indian currency notes.',
+      NSPhotoLibraryUsageDescription: 'Choose one currency-note image for analysis.',
     },
   },
   android: {
     package: 'com.currencyai.mobile',
+    versionCode: 4,
     adaptiveIcon: {
       foregroundImage: './assets/images/android-icon-foreground.png',
       backgroundColor: '#07110D',
@@ -48,12 +50,13 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       },
     ],
     ['expo-camera', { cameraPermission: 'Allow CurrencyAI to identify currency notes.' }],
+    ['expo-image-picker', { photosPermission: 'Choose one currency-note image for analysis.', microphonePermission: false }],
     ['expo-secure-store', { configureAndroidBackup: true }],
     'react-native-fast-tflite',
   ],
   experiments: { typedRoutes: true },
   extra: {
-    apiBaseUrl: process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://127.0.0.1:5000',
+    apiBaseUrl: process.env.EXPO_PUBLIC_API_BASE_URL ?? 'https://currencyai-5lac.onrender.com',
     recognitionMode: process.env.EXPO_PUBLIC_RECOGNITION_MODE ?? 'on-device',
     eas: { projectId: process.env.EAS_PROJECT_ID || '13809402-2f8c-40c7-8573-2270c55e0793' },
   },

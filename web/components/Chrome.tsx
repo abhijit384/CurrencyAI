@@ -1,4 +1,5 @@
 'use client';
+import { ThemeToggle } from './ThemeToggle';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef } from 'react';
@@ -67,6 +68,7 @@ export function Navbar() {
           ))}
         </nav>
         <div className="nav-actions">
+          <ThemeToggle />
           <VoiceToggle />
           {user ? (
             <button className="button small ghost" onClick={() => void logout()}>

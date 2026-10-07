@@ -82,7 +82,7 @@ test('default ON, intro once, explicit OFF and ON survive reload', async ({ page
   await expect
     .poll(() => spoken(page))
     .toEqual([
-      'CurrencyAI. AI-powered Indian currency recognition and assistance. Select Scan a Note to begin.',
+      'Good evening, Reader. CurrencyAI. AI-powered Indian currency recognition and assistance. Select Scan a Note to begin.',
     ]);
   await page.getByRole('button', { name: 'Voice guidance', exact: true }).click();
   await page.reload();
@@ -157,7 +157,7 @@ for (const [status, text] of [
         mimeType: 'image/png',
         buffer: readFileSync('public/icon-512.png'),
       });
-      await expect.poll(() => spoken(page)).toContain('Image selected.');
+      await expect.poll(() => spoken(page)).toContain('Image ready. Choose Analyze note to continue.');
       await page.getByRole('button', { name: 'Analyze note' }).click();
       await expect.poll(() => spoken(page)).toContain('Analyzing the note.');
       await expect(page.getByRole('article', { name: 'Scan result' })).toBeVisible();
@@ -182,7 +182,7 @@ test('camera readiness, captured image and understandable analysis error', async
     const v = document.querySelector('video');
     return !!v?.videoWidth;
   });
-  await page.getByRole('button', { name: 'Capture photo' }).click();
+  await page.getByRole('button', { name: 'Capture currency note' }).click();
   await expect.poll(() => spoken(page)).toContain('Image captured.');
   await page.route('**/api/currency/scan', (route) =>
     route.fulfill({
@@ -207,7 +207,7 @@ test('important account routes have one concise intro and reduced motion does no
     ['/verify', 'Enter the six-digit verification code sent to your email.'],
     ['/forgot-password', 'Enter your email to reset your password.'],
     ['/reset-password', 'Create your new password.'],
-    ['/dashboard', 'CurrencyAI dashboard.'],
+    ['/dashboard', 'Good evening, Reader. CurrencyAI dashboard.'],
     ['/history', 'Scan history.'],
     ['/settings', 'CurrencyAI settings.'],
   ]) {

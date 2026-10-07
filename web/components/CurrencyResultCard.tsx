@@ -1,4 +1,6 @@
 'use client';
+import { useRef, useState } from 'react';
+import { api } from '@/services/api';
 import type { ScanResult } from '@/lib/contracts';
 import { statusLabel, resultSpeech } from '@/lib/contracts';
 import { Icon } from './Icon';
@@ -13,6 +15,20 @@ export function CurrencyResultCard({
 }) {
   const { preferences } = usePreferences();
   const { speak } = useWebVoice();
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(Boolean(result.historyId));
+  const [saveMessage, setSaveMessage] = useState('');
+  const savingLock = useRef(false);
+  const eligible = ['REAL', 'FAKE', 'SPECIMEN'].includes(result.status);
+  const save = async () => {
+    if (!eligible || savingLock.current || saved) return;
+    savingLock.current = true; setSaving(true); setSaveMessage('');
+    try {
+      await api.saveResult(result.scanId); setSaved(true); setSaveMessage('Result saved to your history.');
+      window.dispatchEvent(new Event('currencyai-history'));
+    } catch (error) { setSaveMessage(error instanceof Error ? error.message : 'The result could not be saved. Please try again.'); }
+    finally { savingLock.current = false; setSaving(false); }
+  };
   const label = statusLabel(result.status);
   return (
     <article className={'result-card ' + result.status} aria-label="Scan result">
@@ -63,6 +79,7 @@ export function CurrencyResultCard({
       )}
       <p className="fine-print">Automated visual assessment — not a guarantee of authenticity.</p>
       <div className="button-row">
+        {eligible && <button className="button secondary" onClick={() => void save()} disabled={saving || saved} aria-busy={saving}>{saving ? 'Saving…' : saved ? 'Saved' : 'Save Result'}</button>}
         <button className="button primary" onClick={onAnother}>
           Scan another note <Icon name="arrow" />
         </button>
@@ -74,6 +91,8 @@ export function CurrencyResultCard({
           <Icon name="voice" /> Hear result
         </button>
       </div>
+      <p role="status" aria-live="polite">{saveMessage}</p>
+      {!eligible && <p className="fine-print">This result is not saved to history.</p>}
       {!preferences.voice && (
         <p className="fine-print">
           Turn on Voice Guidance for automatic spoken results. Speech availability depends on your

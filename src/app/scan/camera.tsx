@@ -26,6 +26,7 @@ import { colors, spacing } from '@/theme';
 import { RECOGNITION_MODE } from '@/config/environment';
 import { preloadCurrencyModel } from '@/ml/TFLiteCurrencyRecognitionModel';
 import type { ScanTransaction } from '@/scan/ScanLifecycle';
+import { ScanUploadButtons } from '@/components/ScanUploadButtons';
 
 export default function CameraScreen() {
   const [permission, requestPermission] = useCameraPermissions();
@@ -106,6 +107,7 @@ export default function CameraScreen() {
           {permission.canAskAgain ? t('allowCamera') : 'Open phone settings'}
         </DepthButton>
         <RepeatInstruction voice={voice} />
+        <ScanUploadButtons />
       </Screen>
     );
   const capture = async () => {
@@ -311,6 +313,7 @@ export default function CameraScreen() {
         </Text>
       </View>
       <ScrollView style={styles.controls} contentContainerStyle={{ gap: 8 }}>
+        <ScanUploadButtons />
         <Pressable
           accessibilityRole="switch"
           accessibilityLabel={t('toggleFlash')}

@@ -53,6 +53,9 @@ describe('persisted voice preferences', () => {
   });
 });
 describe('web voice ownership and engine recovery', () => {
+  it('speaks the account first-name greeting once across Home and Dashboard',()=>{
+    const voice=manager();voice.setGreeting({id:'one',text:'Good morning, Abhijit'});voice.announceScreen('/');vi.advanceTimersByTime(100);voice.announceScreen('/history');vi.advanceTimersByTime(100);voice.announceScreen('/dashboard');vi.advanceTimersByTime(100);expect(texts().filter(text=>text.includes('Good morning, Abhijit'))).toHaveLength(1);
+  });
   it('announces a screen once across unrelated renders', () => {
     const voice = manager();
     voice.announceScreen('/');

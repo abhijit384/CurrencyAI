@@ -12,6 +12,8 @@ import {
 import { usePathname } from 'next/navigation';
 import { usePreferences } from '@/hooks/usePreferences';
 import { WebVoiceManager, type VoiceStatus } from '@/lib/speech';
+import { greeting } from '@/lib/greeting';
+import type { User } from '@/lib/contracts';
 type VoiceContext = {
   isEnabled: boolean;
   voiceReady: boolean;
@@ -28,7 +30,7 @@ export function useWebVoice() {
   if (!voice) throw new Error('Web voice provider is missing.');
   return voice;
 }
-export function WebVoiceGuidanceProvider({ children }: { children: React.ReactNode }) {
+export function WebVoiceGuidanceProvider({ children, user, authReady = true }: { children: React.ReactNode; user?: User | null; authReady?: boolean }) {
   const route = usePathname();
   const { preferences, update, ready } = usePreferences();
   const [status, setStatus] = useState<VoiceStatus>('starting');
@@ -36,10 +38,11 @@ export function WebVoiceGuidanceProvider({ children }: { children: React.ReactNo
   const routeRef = useRef(route);
   useLayoutEffect(() => {
     routeRef.current = route;
-    if (!ready) return;
+    if (!ready || !authReady) return;
     manager.setEnabled(preferences.voice);
+    manager.setGreeting(user ? { id: user.id, text: greeting(user.name) } : null);
     manager.announceScreen(route);
-  }, [manager, route, preferences.voice, ready]);
+  }, [manager, route, preferences.voice, ready, authReady, user]);
   useEffect(() => {
     const interact = (event: Event) => {
       if (event instanceof KeyboardEvent && event.key !== 'Enter' && event.key !== ' ') return;

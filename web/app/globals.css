@@ -6,6 +6,7 @@
   --green: #34d399;
   --gold: #d8b45a;
   --line: #294333;
+  --text: #f2f5f0;
   color-scheme: dark;
 }
 * {
@@ -18,7 +19,7 @@ html {
 body {
   margin: 0;
   background: var(--bg);
-  color: #f2f5f0;
+  color: var(--text);
   font:
     16px/1.65 -apple-system,
     BlinkMacSystemFont,
@@ -2529,6 +2530,44 @@ html[data-motion='reduce'] .scene-core {
 }
 .dashboard-iphone-install h2 { font-size: 1.5rem; margin-bottom: 10px; }
 .dashboard-iphone-install .eyebrow { margin-bottom: 12px; }
+/* Two themes; decorative currency/wearable artwork keeps its own palette. */
+html[data-theme='light'] { --bg:#f5f8f4; --surface:#ffffff; --muted:#445c50; --green:#087b52; --gold:#8b651a; --line:#ceddd2; --text:#122b20; color-scheme:light; }
+html[data-theme='light'] .site-header { background:#f5f8f4f2; border-color:var(--line); }
+html[data-theme='light'] :is(.glass-card,.scanner-panel,.result-card,.stat,.auth-card,.form-card,.account-card,.history-item,.settings-card,.mobile-menu nav,.accessibility-card,.feature-card,.download-panel,.voice-notice,.step-card,.faq-item,.platform-card,.architecture li) { background:linear-gradient(145deg,#ffffff,#edf4ed); color:var(--text); border-color:var(--line); box-shadow:0 12px 36px #25433312; }
+html[data-theme='light'] :is(.button.secondary,.button.ghost,input,select,textarea,.field input,.field select,.file-input,.limitations,.scan-area) { background:#edf5ef; color:var(--text); border-color:#a4bfaf; }
+html[data-theme='light'] :is(.content-page,.section,.hero,.footer,.page-title,.account-heading) :is(h1,h2,h3,strong,label,summary,.text-link) { color:var(--text); }
+html[data-theme='light'] .button.primary { background:#087b52; color:#fff; box-shadow:0 7px 22px #087b5230; }
+html[data-theme='light'] .button.primary:hover { background:#066440; }
+html[data-theme='light'] .eyebrow { color:var(--gold); }
+html[data-theme='light'] :is(.quick-scan,.hero-proof,.login-proof) { background:linear-gradient(140deg,#e1f1e5,#f8fbf6); color:var(--text); border-color:var(--line); }
+html[data-theme='light'] .badge.REAL { background:#daf4e5; color:#075e3b; }
+html[data-theme='light'] .badge.FAKE { background:#fee8e8; color:#9c2020; }
+html[data-theme='light'] .badge.UNABLE_TO_VERIFY { background:#fff3d3; color:#765315; }
+html[data-theme='light'] .amount { color:var(--gold); }
+html[data-theme='light'] .brand { color:var(--text); }
+html[data-theme='light'] :is(.fine-print,.field small,.form-card label,.check-list,.scan-disclosure,.muted) { color:var(--muted); }
+html[data-theme='light'] h2 em { color:#41644f; }
+html[data-theme='light'] .product-strip { background:#fff; border-color:var(--line); color:var(--text); }
+html[data-theme='light'] .product-strip > span:first-child { color:var(--text); }
+html[data-theme='light'] .product-strip p { color:var(--muted); }
+html[data-theme='light'] .product-strip .gold { color:#73510f; }
+html[data-theme='light'] .assist-chip { background:#e3efe7; color:var(--text); border-color:var(--line); }
+html[data-theme='light'] .footer { background:#eef4ef; color:var(--text); }
+html[data-theme='light'] .footer .brand span { color:#087b52; }
+html[data-theme='light'] .footer .text-link, html[data-theme='light'] .footer a:not(.brand) { color:#075e3b; }
+html[data-theme='light'] .footer p { color:var(--muted); }
+.theme-toggle { min-height:44px; white-space:nowrap; }
+.camera-stage { position:relative; width:100%; aspect-ratio:16/9; overflow:hidden; border-radius:16px; background:#07110d; }
+.camera-stage video { width:100%; height:100%; object-fit:cover; }
+.note-frame { position:absolute; width:85%; aspect-ratio:2.15; top:50%; left:50%; transform:translate(-50%,-50%); border:3px solid #d8b45a; border-radius:8px; box-shadow:0 0 0 150px #0004; pointer-events:none; }
+.rotate-overlay { position:absolute; inset:0; display:grid; place-content:center; padding:24px; background:#07110df5; color:#fff; font-size:1.2rem; text-align:center; z-index:2; }
+.camera-scanner .button { min-height:48px; }
+.camera-scanner:fullscreen { background:var(--bg); padding:12px; overflow:auto; }
+.camera-scanner:fullscreen .camera-stage { width:auto; max-height:70vh; margin:auto; }
+.camera-zoom { display:flex; gap:18px; align-items:center; padding:14px 0; }
+.camera-zoom input { min-height:44px; flex:1; min-width:0; }
+.result-card { margin-top:24px; }
+@media (max-width:580px) { .nav-actions { gap:6px; } .nav-actions > .theme-toggle { display:inline-flex; font-size:.7rem; padding:6px; } .camera-scanner .button-row { gap:8px; } }
 .dashboard-iphone-install .button { flex-shrink: 0; }
 @media (max-width: 700px) {
   .dashboard-iphone-install { flex-direction: column; align-items: stretch; padding: 24px; }

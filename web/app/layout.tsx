@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { Providers } from '@/components/Providers';
 import { Navbar, Footer } from '@/components/Chrome';
+import { themeBootstrap } from '@/lib/theme';
 const url = process.env.SITE_URL || 'http://localhost:3000';
 export const metadata: Metadata = {
   metadataBase: new URL(url),
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
   applicationName: 'CurrencyAI',
   manifest: '/manifest.webmanifest',
   appleWebApp: { capable: true, statusBarStyle: 'black-translucent', title: 'CurrencyAI' },
-  icons: { icon: '/icon.svg', apple: '/apple-touch-icon.png' },
+  icons: { icon: [{url:'/favicon.ico'},{url:'/favicon-32.png',sizes:'32x32',type:'image/png'}], apple: '/apple-touch-icon.png' },
   openGraph: {
     title: 'CurrencyAI — Scan. Identify. Hear the result.',
     description: 'AI-powered Indian currency recognition & assistance.',
@@ -30,7 +31,8 @@ export const viewport: Viewport = {
 };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: themeBootstrap }} /></head>
       <body>
         <Providers>
           <a href="#main" className="skip-link">

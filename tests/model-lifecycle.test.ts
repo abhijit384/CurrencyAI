@@ -32,6 +32,7 @@ vi.mock('react-native-fast-tflite', () => ({
     };
   }),
 }));
+vi.mock('@/camera/MultipleNoteCheck', () => ({ hasMultipleNotes: vi.fn(async () => false) }));
 
 vi.mock('@/ocr/OnDeviceOCRService', () => ({
   recognizeNoteText: vi.fn(async () => ({

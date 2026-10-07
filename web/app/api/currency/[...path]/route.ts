@@ -95,6 +95,7 @@ async function handle(req: NextRequest, path: string) {
       'auth/signup': '/auth/signup',
       'auth/password/forgot': '/auth/password/forgot',
       scan: '/web/scan',
+      history: '/web/history',
     };
     target = map[path] ?? '';
     if (path === 'auth/verify' || path === 'auth/otp/resend') {

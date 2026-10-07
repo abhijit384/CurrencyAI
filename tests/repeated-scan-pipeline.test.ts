@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   files: new Set<string>(),
   crops: new Map<string, ROICandidate>(),
   uploads: 0,
+  multipleNotes: false,
 }));
 vi.mock('@/ml/TFLiteCurrencyRecognitionModel', () => ({
   currencyRecognitionModel: {
@@ -19,6 +20,7 @@ vi.mock('@/ml/TFLiteCurrencyRecognitionModel', () => ({
   ensureCurrencyModelLoaded: vi.fn(async () => ({})),
   preloadCurrencyModel: vi.fn(),
 }));
+vi.mock('@/camera/MultipleNoteCheck', () => ({ hasMultipleNotes: vi.fn(async () => mocks.multipleNotes) }));
 vi.mock('@/ml/CurrencyImagePreprocessor', () => ({
   preprocessCurrencyImage: vi.fn(async (uri: string) => {
     const candidate = mocks.crops.get(uri)!;
@@ -145,6 +147,7 @@ beforeEach(() => {
   mocks.crops.clear();
   mocks.predictions.clear();
   mocks.uploads = 0;
+  mocks.multipleNotes = false;
   vi.stubGlobal('__DEV__', false);
   vi.spyOn(console, 'info').mockImplementation(() => {});
   vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -160,6 +163,17 @@ afterEach(() => {
 });
 
 describe('actual denomination/recovery/security pipeline across independent scans', () => {
+  it('stops before TFLite when the local image check detects multiple notes', async () => {
+    mocks.multipleNotes = true;
+    const scans = new ScanLifecycle();
+    const committed = await scan(scans, prepare('100'));
+
+    expect(committed).toBe(true);
+    expect(scans.state.decision?.status).toBe('MULTIPLE_NOTES');
+    expect(scans.state.decision?.finalDenomination).toBeNull();
+    expect(currencyRecognitionModel.predict).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['500', 0.62, '50'],
     ['10', 0.48, '20'],
