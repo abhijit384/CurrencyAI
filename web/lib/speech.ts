@@ -1,26 +1,51 @@
 export type VoiceStatus = 'ready' | 'starting' | 'awaiting-interaction' | 'unavailable';
 type Guidance = { text: string; key: string; route: string; manual: boolean; greetingId?: string };
 export const screenGuidance: Record<string, string> = {
-  '/': 'CurrencyAI. AI-powered Indian currency recognition and assistance. Select Scan a Note to begin.',
-  '/scan': 'CurrencyAI scanner. Take a clear photo of one currency note or upload an image.',
-  '/login': 'CurrencyAI login. Enter your email and password.',
-  '/signup': 'Create your CurrencyAI account.',
-  '/verify': 'Enter the six-digit verification code sent to your email.',
-  '/forgot-password': 'Enter your email to reset your password.',
-  '/reset-password': 'Create your new password.',
-  '/dashboard': 'CurrencyAI dashboard.',
-  '/history': 'Scan history.',
-  '/settings': 'CurrencyAI settings.',
-  '/settings/accessibility': 'CurrencyAI accessibility settings.',
-  '/profile': 'CurrencyAI profile.',
-  '/technology': 'CurrencyAI technology.',
-  '/wearable': 'CurrencyAI Vision Clip. A planned wearable integration.',
-  '/accessibility': 'CurrencyAI accessibility assistance.',
-  '/privacy': 'CurrencyAI privacy information.',
-  '/terms': 'CurrencyAI terms and use information.',
-  '/download': 'Get CurrencyAI. Download the Android app, or add CurrencyAI Web to your iPhone Home Screen.',
-  '/iphone': 'CurrencyAI for iPhone. Follow the Safari steps to add CurrencyAI to your Home Screen. Use the Hear iPhone setup instructions button for spoken steps.',
+  '/': 'Welcome to CurrencyAI, your accessible Indian currency assistant. You can scan one banknote, check a previous result, change your accessibility preferences, or learn how CurrencyAI works. Select Scan a Note to begin. The automated visual assessment is not a guarantee of authenticity.',
+  '/scan': 'CurrencyAI scanner. Choose Use camera to open a live camera preview, Take a phone photo to use your device camera, or Upload image or document to choose a JPEG, PNG, WebP, HEIC, HEIF, or single-page PDF. Scan one note at a time. Keep the whole note visible, use even light, avoid glare, and hold the camera steady. Select Analyze note to begin the online analysis. Web scanning does not use the Android on-device recognition model.',
+  '/login': 'CurrencyAI sign in. Continue with Google or Microsoft, or enter your email address and password below. Email sign-in includes a verification code sent to your email. Use Forgot password if you need to reset your password, or Create account if you are new to CurrencyAI.',
+  '/signup': 'Create your CurrencyAI account. Continue with Google or Microsoft, or use email signup. Email signup asks for your name, Indian mobile number, date of birth, email address, and a password. You will verify your email before using the app. No phone verification code is sent.',
+  '/verify': 'Email verification. Enter the six digit code sent to your email address. The code expires after the time shown. If you do not receive it, check your spam folder and use Resend code when available.',
+  '/forgot-password': 'Password recovery. Enter your account email. CurrencyAI will email a verification code if the account can be recovered.',
+  '/reset-password': 'Choose a new password and confirm it. Use a long password that you do not use on another website.',
+  '/dashboard': 'Your CurrencyAI dashboard. Start a new banknote scan, review scan history, update your profile, or adjust accessibility and voice preferences. Only saved results appear in history.',
+  '/history': 'Scan history. Review results you chose to save. Select a result to see its saved details. Unverified results cannot be saved as verified scans.',
+  '/settings': 'CurrencyAI settings. Manage accessible display, voice guidance, motion, contrast, and text preferences.',
+  '/settings/accessibility': 'Accessibility settings. Turn spoken guidance on or off, reduce motion, increase text size or interface size, and adjust contrast. Changes are saved in this browser.',
+  '/profile': 'Your CurrencyAI profile. Review and update your name, Indian mobile number, and date of birth. Your mobile number is unique to your account. CurrencyAI does not send phone verification codes.',
+  '/technology': 'CurrencyAI technology. Learn how on-device denomination recognition and online visual security analysis contribute to a result. Results are automated visual assessments and are not guarantees of authenticity.',
+  '/wearable': 'CurrencyAI Vision Clip. This page describes a planned wearable integration. It is not available for purchase or use yet.',
+  '/accessibility': 'CurrencyAI accessibility information. Learn about voice guidance, readable displays, reduced motion, and accessible scanning.',
+  '/privacy': 'CurrencyAI privacy information. Review what account, scan, and accessibility information is used and how to manage your account.',
+  '/terms': 'CurrencyAI terms and use information. Automated results are informational and do not guarantee a banknote is genuine.',
+  '/download': 'Get CurrencyAI. Android users can download the Android app. iPhone users can add CurrencyAI Web to the Home Screen using Safari. Choose the iPhone installation guide for written and visual steps.',
+  '/iphone': 'CurrencyAI for iPhone. Open this website in Safari, tap the Share button, choose Add to Home Screen, then confirm Add. The new icon opens CurrencyAI Web from your Home Screen. Use the Hear iPhone setup instructions button to repeat these steps.',
+  '/auth/oauth/callback': 'Completing your secure sign in. CurrencyAI is checking the one time sign in grant.',
 };
+
+function speechChunks(text: string, limit = 190) {
+  const sentences = text.match(/[^.!?]+[.!?]+|[^.!?]+$/g) ?? [text];
+  const chunks: string[] = [];
+  let current = '';
+  for (const sentence of sentences) {
+    if (current && (current.length + sentence.length > limit)) {
+      chunks.push(current.trim());
+      current = '';
+    }
+    if (sentence.length > limit) {
+      const words = sentence.trim().split(/\s+/);
+      for (const word of words) {
+        if (current && current.length + word.length + 1 > limit) {
+          chunks.push(current.trim());
+          current = '';
+        }
+        current += (current ? ' ' : '') + word;
+      }
+    } else current += (current ? ' ' : '') + sentence.trim();
+  }
+  if (current.trim()) chunks.push(current.trim());
+  return chunks;
+}
 // One manager owns the browser engine. Route and request generations invalidate every late callback.
 export class WebVoiceManager {
   private route = '';
@@ -145,42 +170,57 @@ export class WebVoiceManager {
       this.notify('awaiting-interaction');
     };
     try {
-      const utterance = new window.SpeechSynthesisUtterance(guidance.text);
-      this.utterance = utterance; // Retain it until playback completes.
-      this.starting = true;
       const voices = window.speechSynthesis.getVoices();
-      utterance.voice =
+      const voice =
         voices.find((v) => v.lang.toLowerCase() === 'en-in') ??
         voices.find((v) => v.lang.toLowerCase() === 'en-gb') ??
         voices.find((v) => v.lang.toLowerCase() === 'en-us') ??
         voices.find((v) => /^en([-_]|$)/i.test(v.lang)) ??
         null;
-      utterance.lang = utterance.voice?.lang ?? 'en-IN';
-      utterance.rate = 0.95;
-      utterance.onstart = () => {
+      const chunks = speechChunks(guidance.text);
+      let chunkIndex = 0;
+      const speakNext = () => {
         if (!active()) return;
-        clearTimeout(this.watchdog);
-        this.started = true;
-        this.starting = false;
-        this.seen.add(guidance.key);
-        if (guidance.greetingId) this.greeted.add(guidance.greetingId);
-        this.notify('ready');
-      };
-      utterance.onend = () => {
-        if (active()) {
+        const utterance = new window.SpeechSynthesisUtterance(chunks[chunkIndex] ?? '');
+        this.utterance = utterance; // Keep each utterance alive until its chunk ends.
+        this.starting = true;
+        utterance.voice = voice;
+        utterance.lang = voice?.lang ?? 'en-IN';
+        utterance.rate = 0.95;
+        utterance.onstart = () => {
+          if (!active()) return;
           clearTimeout(this.watchdog);
-          this.utterance = null;
-        }
+          this.started = true;
+          this.starting = false;
+          // Mark the personal greeting when it begins so a route change cannot
+          // replay it while the remaining long guidance continues in chunks.
+          if (guidance.greetingId) this.greeted.add(guidance.greetingId);
+          this.notify('ready');
+        };
+        utterance.onend = () => {
+          if (!active()) return;
+          chunkIndex += 1;
+          if (chunkIndex >= chunks.length) {
+            clearTimeout(this.watchdog);
+            this.seen.add(guidance.key);
+            if (guidance.greetingId) this.greeted.add(guidance.greetingId);
+            this.utterance = null;
+            return;
+          }
+          setTimeout(speakNext, 80);
+        };
+        utterance.onerror = (event) => {
+          if (!active() || event.error === 'canceled' || event.error === 'interrupted') return;
+          this.seen.delete(guidance.key);
+          blocked();
+        };
+        window.speechSynthesis.speak(utterance);
       };
-      utterance.onerror = (event) => {
-        if (!active() || event.error === 'canceled' || event.error === 'interrupted') return;
-        this.seen.delete(guidance.key);
-        blocked();
-      };
+      this.starting = true;
       this.notify('starting');
       this.watchdog = setTimeout(blocked, 1800);
       window.speechSynthesis.resume();
-      window.speechSynthesis.speak(utterance);
+      speakNext();
     } catch {
       blocked();
     }

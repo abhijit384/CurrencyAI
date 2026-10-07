@@ -16,13 +16,15 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { voiceRouter } from '@/accessibility/voiceNavigation';
 import { useSettings } from '@/contexts/SettingsContext';
-import { authTheme as a } from '@/theme';
+import { authPalette, authTheme as a } from '@/theme';
 import { passwordStrength, validPassword } from '@/auth/validation';
 import type { AuthVoice } from '@/auth/useAuthForm';
 
 export function AuthLayout({ children, back = true }: PropsWithChildren<{ back?: boolean }>) {
+  const { theme } = useSettings();
+  const current = authPalette(theme);
   return (
-    <LinearGradient colors={[a.background, a.backgroundEnd, a.background]} style={styles.flex}>
+    <LinearGradient colors={[current.background, current.backgroundEnd, current.background]} style={styles.flex}>
       <SafeAreaView style={styles.flex}>
         <KeyboardAvoidingView
           style={styles.flex}
@@ -50,7 +52,7 @@ export function AuthLayout({ children, back = true }: PropsWithChildren<{ back?:
                 )}
                 <View accessible accessibilityLabel="CurrencyAI" style={styles.wordmark}>
                   <BrandMark />
-                  <Text style={styles.brand}>CurrencyAI</Text>
+                  <Text style={[styles.brand, { color: current.text }]}>CurrencyAI</Text>
                 </View>
               </View>
               {children}
@@ -83,24 +85,27 @@ export function AuthHeader({
   description: string;
   eyebrow?: string;
 }) {
-  const { settings } = useSettings();
+  const { settings, theme } = useSettings();
+  const current = authPalette(theme);
   return (
     <View style={styles.header}>
-      <Text style={styles.eyebrow}>{eyebrow}</Text>
+      <Text style={[styles.eyebrow, { color: current.gold }]}>{eyebrow}</Text>
       <Text
         accessibilityRole="header"
-        style={[styles.title, { fontSize: settings.largeText ? 38 : a.heading }]}
+        style={[styles.title, { color: current.text, fontSize: settings.largeText ? 38 : a.heading }]}
       >
         {title}
       </Text>
-      <Text style={[styles.body, settings.largeText && { fontSize: 18, lineHeight: 28 }]}>
+      <Text style={[styles.body, { color: current.muted }, settings.largeText && { fontSize: 18, lineHeight: 28 }]}>
         {description}
       </Text>
     </View>
   );
 }
 export function AuthCard({ children }: PropsWithChildren) {
-  return <View style={styles.card}>{children}</View>;
+  const { theme } = useSettings();
+  const current = authPalette(theme);
+  return <View style={[styles.card, { backgroundColor: current.surface, borderColor: current.border }]}>{children}</View>;
 }
 export function AuthSteps({ active, reset = false }: { active: number; reset?: boolean }) {
   const labels = reset ? ['Email', 'Verify', 'New password'] : ['Account', 'Verify', 'Ready'];
@@ -136,7 +141,8 @@ export function AuthButton({
   secondary?: boolean;
   hint?: string;
 }) {
-  const { settings } = useSettings();
+  const { settings, theme } = useSettings();
+  const current = authPalette(theme);
   const pressed = useSharedValue(0);
   const motion = useAnimatedStyle(() => ({
     transform: [{ scale: 1 - pressed.value * 0.015 }, { translateY: pressed.value * 1.5 }],
@@ -159,16 +165,17 @@ export function AuthButton({
         style={({ pressed: down }) => [
           styles.button,
           secondary && styles.secondary,
+          { backgroundColor: secondary ? current.surface : current.emerald, borderColor: current.border },
           { minHeight: settings.extraLargeControls ? 64 : a.controlHeight },
           down && { opacity: 0.85 },
           (disabled || busy) && { opacity: 0.65 },
         ]}
       >
-        {busy && <ActivityIndicator accessible={false} color={secondary ? a.text : a.background} />}
+        {busy && <ActivityIndicator accessible={false} color={secondary ? current.text : '#FFFFFF'} />}
         <Text
           style={[
             styles.buttonText,
-            secondary && { color: a.text },
+            { color: secondary ? current.text : '#FFFFFF' },
             settings.largeText && { fontSize: 19 },
           ]}
         >
@@ -189,6 +196,8 @@ export function AuthLink({
   accessibilityLabel?: string;
   disabled?: boolean;
 }) {
+  const { theme } = useSettings();
+  const current = authPalette(theme);
   return (
     <Pressable
       accessibilityRole="button"
@@ -198,7 +207,7 @@ export function AuthLink({
       onPress={onPress}
       style={({ pressed }) => [styles.linkButton, { opacity: disabled ? 0.6 : pressed ? 0.75 : 1 }]}
     >
-      <Text style={styles.link}>{label}</Text>
+      <Text style={[styles.link, { color: current.mint }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -225,15 +234,17 @@ export function AuthField({
 }) {
   const [focused, setFocused] = useState(false);
   const [shown, setShown] = useState(false);
-  const { settings } = useSettings();
+  const { settings, theme } = useSettings();
+  const current = authPalette(theme);
   return (
     <View style={styles.fieldGroup}>
-      <Text style={[styles.label, settings.largeText && { fontSize: 16 }]}>{label}</Text>
+      <Text style={[styles.label, { color: current.muted }, settings.largeText && { fontSize: 16 }]}>{label}</Text>
       <View
         style={[
           styles.fieldShell,
-          focused && { borderColor: a.emerald },
-          error && { borderColor: a.danger },
+          focused && { borderColor: current.emerald },
+          { backgroundColor: current.field, borderColor: focused ? current.emerald : current.border },
+          error && { borderColor: current.danger },
           settings.highContrast && { borderWidth: 2 },
         ]}
       >
@@ -246,7 +257,7 @@ export function AuthField({
             (password ? 'Use Show or Hide to change password visibility.' : undefined)
           }
           secureTextEntry={password && !shown}
-          placeholderTextColor="#82958A"
+          placeholderTextColor={current.muted}
           autoCapitalize={props.autoCapitalize ?? 'none'}
           autoCorrect={props.autoCorrect ?? false}
           onFocus={(event) => {
@@ -257,7 +268,7 @@ export function AuthField({
             setFocused(false);
             props.onBlur?.(event);
           }}
-          style={[styles.input, settings.largeText && { fontSize: 18 }, props.style]}
+          style={[styles.input, { color: current.text }, settings.largeText && { fontSize: 18 }, props.style]}
         />
         {password && (
           <Pressable
@@ -278,6 +289,7 @@ export function AuthField({
   );
 }
 export function AuthNotice({ text, success = false }: { text: string; success?: boolean }) {
+  const current = authPalette(useSettings().theme);
   if (!text) return null;
   return (
     <View style={[styles.notice, success && { borderColor: a.emeraldDark }]}>
@@ -285,7 +297,7 @@ export function AuthNotice({ text, success = false }: { text: string; success?: 
         accessible
         accessibilityRole={success ? 'text' : 'alert'}
         accessibilityLiveRegion={success ? 'polite' : 'none'}
-        style={[styles.noticeText, { color: success ? a.success : a.danger }]}
+        style={[styles.noticeText, { color: success ? current.success : current.danger }]}
       >
         {success ? '✓  ' : '!  '}
         {text}

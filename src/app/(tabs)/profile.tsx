@@ -7,10 +7,13 @@ import { useScreenVoice } from '@/accessibility/VoiceGuidanceProvider';
 import { voiceStrings } from '@/accessibility/voiceStrings';
 import { RepeatInstruction } from '@/accessibility/VoiceControls';
 import { voiceRouter as router } from '@/accessibility/voiceNavigation';
-import { colors, spacing } from '@/theme';
+import { palette, spacing } from '@/theme';
+import { useSettings } from '@/contexts/SettingsContext';
 import { isValidDateOfBirth, isValidIndianPhone, normalizeIndianPhone } from '@/auth/validation';
 export default function Profile() {
   const { user, logout, updateProfile } = useAuth();
+  const { theme } = useSettings();
+  const current = palette(theme);
   const voice = useScreenVoice('profile', voiceStrings.profile);
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState(user?.name ?? '');
@@ -46,11 +49,11 @@ export default function Profile() {
     <Screen>
       <ScrollView>
         <GlassPanel style={styles.panel}>
-          <Text accessibilityRole="header" style={styles.name}>
+          <Text accessibilityRole="header" style={[styles.name, { color: current.text }]}>
             {user?.name ?? 'CurrencyAI user'}
           </Text>
-          <Text style={styles.email}>{user?.email ?? ''}</Text>
-          <Text style={styles.note}>
+          <Text style={[styles.email, { color: current.emerald }]}>{user?.email ?? ''}</Text>
+          <Text style={[styles.note, { color: current.textMuted }]}>
             Complete your date of birth and unique Indian mobile number to sign in. Email verification protects sign-in; we do not send phone verification codes.
           </Text>
           <AuthField
@@ -79,8 +82,8 @@ export default function Profile() {
             maxLength={10}
             editable={!busy}
           />
-          {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-          {!!notice && <Text accessibilityLiveRegion="polite" style={styles.notice}>{notice}</Text>}
+          {!!error && <Text accessibilityRole="alert" style={[styles.error, { color: current.danger }]}>{error}</Text>}
+          {!!notice && <Text accessibilityLiveRegion="polite" style={[styles.notice, { color: current.emerald }]}>{notice}</Text>}
           <DepthButton disabled={busy} onPress={() => void saveProfile()}>
             {busy ? 'Saving…' : 'Save profile details'}
           </DepthButton>
@@ -111,9 +114,9 @@ export default function Profile() {
 }
 const styles = StyleSheet.create({
   panel: { gap: spacing.md },
-  name: { color: colors.text, fontSize: 30, fontWeight: '900' },
-  email: { color: colors.emerald, fontSize: 18 },
-  note: { color: colors.textMuted, fontSize: 17 },
-  error: { color: '#FF8791', fontSize: 16 },
-  notice: { color: colors.emerald, fontSize: 16 },
+  name: { fontSize: 30, fontWeight: '900' },
+  email: { fontSize: 18 },
+  note: { fontSize: 17 },
+  error: { fontSize: 16 },
+  notice: { fontSize: 16 },
 });

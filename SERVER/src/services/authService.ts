@@ -17,6 +17,7 @@ const token = (user: UserRow) =>
     issuer: 'currencyai-api',
   });
 export const authService = {
+  issueToken: token,
   async signup(
     name: string,
     email: string,

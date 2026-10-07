@@ -42,6 +42,13 @@ const schema = z.object({
   EMAIL_FROM_NAME: z.string().default('CurrencyAI'),
   EMAIL_PROVIDER: z.enum(['smtp', 'brevo']).optional(),
   BREVO_API_KEY: optionalString,
+  GOOGLE_OAUTH_CLIENT_ID: optionalString,
+  GOOGLE_OAUTH_CLIENT_SECRET: optionalString,
+  GOOGLE_OAUTH_REDIRECT_URI: optionalString,
+  MICROSOFT_OAUTH_CLIENT_ID: optionalString,
+  MICROSOFT_OAUTH_CLIENT_SECRET: optionalString,
+  MICROSOFT_OAUTH_TENANT: z.string().default('common'),
+  MICROSOFT_OAUTH_REDIRECT_URI: optionalString,
   CORS_ORIGINS: z.string().default(''),
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
 });

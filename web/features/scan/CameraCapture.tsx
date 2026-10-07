@@ -19,7 +19,7 @@ export function CameraCapture({ onCapture, onCancel, onReady, onFallbackPhoto }:
       setReady(false); setError(''); setCaps({}); setTorch(false);
       if (!navigator.mediaDevices?.getUserMedia || !window.isSecureContext) { setError('Camera access requires a secure browser connection. Take a phone photo or upload an image.'); return; }
       try {
-        const media = await navigator.mediaDevices.getUserMedia({ audio:false, video:{ facingMode:{ ideal:facing }, width:{ ideal:1920 },height:{ ideal:1080 },aspectRatio:{ ideal:16/9 } } });
+        const media = await navigator.mediaDevices.getUserMedia({ audio:false, video:{ facingMode:{ ideal:facing }, width:{ ideal:1600 },height:{ ideal:900 },aspectRatio:{ ideal:16/9 }, frameRate:{ ideal:24, max:30 } } });
         if (!active) { media.getTracks().forEach(track => track.stop()); return; }
         stream.current = media;
         const track = media.getVideoTracks()[0]!;
@@ -44,7 +44,7 @@ export function CameraCapture({ onCapture, onCancel, onReady, onFallbackPhoto }:
       const v=video.current, width=Math.min(v.videoWidth,v.videoHeight*16/9), height=width*9/16;
       const canvas=document.createElement('canvas'); canvas.width=Math.round(width); canvas.height=Math.round(height);
       canvas.getContext('2d')?.drawImage(v,(v.videoWidth-width)/2,(v.videoHeight-height)/2,width,height,0,0,canvas.width,canvas.height);
-      const blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,'image/jpeg',.95));
+      const blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,'image/jpeg',.86));
       if (!blob) throw new Error('Capture unavailable');
       onCapture(new File([blob],'currency-note.jpg',{type:'image/jpeg'}));
     } catch { setError('The photo could not be captured. Please try again.'); }

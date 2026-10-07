@@ -8,7 +8,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   version: '1.0.4',
   orientation: 'portrait',
   scheme: 'currencyai',
-  userInterfaceStyle: 'dark',
+  userInterfaceStyle: 'automatic',
   icon: './assets/images/icon.png',
   updates: {
     url: 'https://u.expo.dev/13809402-2f8c-40c7-8573-2270c55e0793',

@@ -2572,3 +2572,43 @@ html[data-theme='light'] .footer p { color:var(--muted); }
 @media (max-width: 700px) {
   .dashboard-iphone-install { flex-direction: column; align-items: stretch; padding: 24px; }
 }
+
+/* Contrast defaults shared by pages whose original component styles used fixed colors. */
+html[data-theme='light'] {
+  --bg: #f5f8f4;
+  --surface: #ffffff;
+  --muted: #40584c;
+  --green: #087b52;
+  --gold: #73510f;
+  --line: #c8d8cd;
+  --text: #14271e;
+  color-scheme: light;
+}
+html[data-theme='light'] body { color: var(--text); background: var(--bg); }
+html[data-theme='light'] :is(.page-title,.hero,.section-heading,.content-page,.account-heading,.form-page,.result-card,.scanner-panel,.settings-card,.history-item,.profile-card,.feature-copy,.download-panel,.iphone-install-guide,.info-page) :is(h1,h2,h3,h4,p,span,label,small,strong,li,summary) { color: var(--text); }
+html[data-theme='light'] :is(.page-title,.hero,.section-heading,.content-page,.account-heading,.form-page,.result-card,.scanner-panel,.settings-card,.history-item,.profile-card,.feature-copy,.download-panel,.iphone-install-guide,.info-page) :is(p,small,.fine-print,.muted,.scan-disclosure,.field small) { color: #40584c; }
+html[data-theme='light'] :is(.site-header,.mobile-menu,.mobile-menu nav,.nav-actions,.site-footer,.footer,.form-card,.auth-aside,.account-card,.result-card,.scanner-panel,.settings-card,.history-item,.profile-card,.feature-card,.download-panel,.info-page,.faq-item,.step-card,.architecture li,.iphone-install-guide,.scan-guidance,.empty-state,.loading) { color: var(--text); border-color: var(--line); }
+html[data-theme='light'] :is(.form-card,.auth-aside,.account-card,.result-card,.scanner-panel,.settings-card,.history-item,.profile-card,.feature-card,.download-panel,.info-page,.faq-item,.step-card,.architecture li,.iphone-install-guide,.scan-guidance,.empty-state,.loading) :is(input,select,textarea) { color: var(--text); background: #fff; border-color: #91ad9b; }
+html[data-theme='light'] :is(.nav-actions,.site-header,.mobile-menu nav,.footer,.site-footer) a:not(.button),
+html[data-theme='light'] :is(.form-footer,.profile-card,.settings-card,.history-item) a:not(.button) { color: #075e3b; }
+html[data-theme='light'] :is(.disabled,.placeholder,.subtle,.muted) { color: #52685d; }
+html[data-theme='light'] :is(.error-state,[role='alert']) { color: #8a1c1c; }
+html[data-theme='light'] :is(.success-state,[role='status']) { color: #075e3b; }
+html[data-theme='light'] .oauth-button { color: #14271e; background: #fff; border-color: #91ad9b; }
+.oauth-options { display: grid; gap: 12px; margin: 22px 0 18px; }
+.oauth-button { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 52px; border: 1px solid #40584c; border-radius: 12px; background: var(--surface); color: var(--text); font-weight: 650; }
+.oauth-button:hover:not(:disabled) { border-color: var(--green); transform: translateY(-1px); }
+.oauth-button:disabled { opacity: .65; cursor: wait; }
+.microsoft-mark { display: grid; grid-template-columns: repeat(2, 9px); grid-template-rows: repeat(2, 9px); gap: 2px; }
+.microsoft-mark i:nth-child(1) { background: #f25022; }.microsoft-mark i:nth-child(2) { background: #7fba00; }.microsoft-mark i:nth-child(3) { background: #00a4ef; }.microsoft-mark i:nth-child(4) { background: #ffb900; }
+.oauth-divider { display: flex; align-items: center; gap: 14px; margin: 4px 0; color: var(--muted); font-size: .8rem; }
+.oauth-divider::before,.oauth-divider::after { content: ''; height: 1px; background: var(--line); flex: 1; }
+.oauth-callback { display: grid; min-height: 60vh; place-items: center; padding-block: 48px; }
+.oauth-callback .form-card { width: min(100%, 600px); }
+.oauth-callback .button-row { margin-top: 20px; }
+.oauth-callback .loading { margin: 18px 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+.loading .spinner { animation: spin 1s linear infinite; }
+.camera-scanner .note-frame { animation: camera-frame-in .35s ease-out both; }
+@keyframes camera-frame-in { from { opacity: .25; transform: translate(-50%,-50%) scale(.97); } to { opacity: 1; transform: translate(-50%,-50%) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .oauth-button:hover:not(:disabled) { transform: none; } .camera-scanner .note-frame { animation: none; } }

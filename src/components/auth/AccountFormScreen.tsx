@@ -1,5 +1,7 @@
-import { useState } from 'react';
-import { Text } from 'react-native';
+import { useRef, useState } from 'react';
+import { Text, View } from 'react-native';
+import Constants from 'expo-constants';
+import * as WebBrowser from 'expo-web-browser';
 import { voiceRouter as router } from '@/accessibility/voiceNavigation';
 import { useScreenVoice } from '@/accessibility/VoiceGuidanceProvider';
 import { voiceStrings } from '@/accessibility/voiceStrings';
@@ -18,7 +20,7 @@ import {
 import { haptics } from '@/accessibility/haptics';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSettings } from '@/contexts/SettingsContext';
-import { authTheme } from '@/theme';
+import { authPalette } from '@/theme';
 import { loginErrors, normalizeIndianPhone, signupErrors, type Field } from '@/auth/validation';
 import { useAuthForm } from '@/auth/useAuthForm';
 import { ApiError } from '@/api/client';
@@ -28,7 +30,8 @@ export default function AccountFormScreen({ mode }: { mode: 'signup' | 'login' }
   const voice = useScreenVoice(mode, isSignup ? voiceStrings.signup : voiceStrings.login);
   const form = useAuthForm(voice);
   const auth = useAuth();
-  const { settings, t } = useSettings();
+  const { settings, t, theme } = useSettings();
+  const currentTheme = authPalette(theme);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -38,6 +41,9 @@ export default function AccountFormScreen({ mode }: { mode: 'signup' | 'login' }
   const [profileRequired, setProfileRequired] = useState<('phoneNumber' | 'dateOfBirth')[]>([]);
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
   const [passwordFocused, setPasswordFocused] = useState(false);
+  const [oauthBusy, setOauthBusy] = useState<'google' | 'microsoft' | null>(null);
+  const oauthLock = useRef(false);
+  const [oauthError, setOauthError] = useState('');
   const validation = isSignup
     ? signupErrors(name, email, password, confirm, phoneNumber, dateOfBirth)
     : loginErrors(email, password, phoneNumber, dateOfBirth, profileRequired);
@@ -82,6 +88,23 @@ export default function AccountFormScreen({ mode }: { mode: 'signup' | 'login' }
         : 'Unable to log in. Please try again.',
     );
   };
+  const launchOAuth = async (provider: 'google' | 'microsoft') => {
+    if (oauthLock.current) return;
+    oauthLock.current = true;
+    setOauthBusy(provider);
+    setOauthError('');
+    try {
+      const base = String(Constants.expoConfig?.extra?.apiBaseUrl ?? 'https://currencyai-5lac.onrender.com').replace(/\/$/, '');
+      const start = `${base}/auth/oauth/${provider}/start?client=mobile`;
+      await WebBrowser.openAuthSessionAsync(start, 'currencyai://auth/callback');
+      // Expo Router receives the currencyai://auth/callback redirect and exchanges its one-time code.
+    } catch {
+      setOauthError('Could not open secure sign-in. Try again or use email.');
+    } finally {
+      oauthLock.current = false;
+      setOauthBusy(null);
+    }
+  };
   return (
     <AuthLayout>
       <AuthHeader
@@ -95,6 +118,21 @@ export default function AccountFormScreen({ mode }: { mode: 'signup' | 'login' }
       />
       {isSignup && <AuthSteps active={0} />}
       <AuthCard>
+        <View style={{ gap: 10, marginBottom: 16 }}>
+          {(['google', 'microsoft'] as const).map((provider) => (
+            <AuthButton
+              key={provider}
+              label={oauthBusy === provider ? `Opening ${provider === 'google' ? 'Google' : 'Microsoft'}…` : `Continue with ${provider === 'google' ? 'Google' : 'Microsoft'}`}
+              secondary
+              busy={oauthBusy === provider}
+              disabled={form.busy || oauthBusy !== null}
+              onPress={() => void launchOAuth(provider)}
+              hint={`Opens ${provider === 'google' ? 'Google' : 'Microsoft'} sign-in, then returns securely to CurrencyAI.`}
+            />
+          ))}
+          <Text accessibilityRole="text" style={{ color: currentTheme.muted, textAlign: 'center', paddingVertical: 4 }}>Or continue with email</Text>
+          {!!oauthError && <Text accessibilityRole="alert" style={{ color: currentTheme.danger }}>{oauthError}</Text>}
+        </View>
         {isSignup && (
           <AuthField
             label={t('name')}
@@ -270,7 +308,7 @@ export default function AccountFormScreen({ mode }: { mode: 'signup' | 'login' }
           onPress={submit}
           hint="Validates your details, then sends a six digit email verification code. No phone verification code is sent."
         />
-        <Text style={{ color: authTheme.muted, textAlign: 'center', fontSize: 12, lineHeight: 19 }}>
+        <Text style={{ color: currentTheme.muted, textAlign: 'center', fontSize: 12, lineHeight: 19 }}>
           Your email is verified before you enter the app.
         </Text>
       </AuthCard>

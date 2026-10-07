@@ -28,6 +28,8 @@ const messages: Record<string, string> = {
   OFFLINE: 'CurrencyAI Web needs an internet connection for this analysis.',
   RESULT_EXPIRED: 'This result expired. Please scan again before saving.',
   RESULT_NOT_ELIGIBLE: 'Unverified results cannot be saved as verified scans.',
+  ACCOUNT_LINK_REQUIRED: 'An account already exists with this email. Sign in with your existing CurrencyAI email account. Provider linking is not available yet.',
+  OAUTH_EXCHANGE_INVALID: 'This sign-in link has expired or was already used. Start again from CurrencyAI.',
 };
 export async function request<T>(
   path: string,
@@ -125,6 +127,8 @@ export const api = {
       confirmPassword,
     }),
   logout: () => request('auth/logout', z.object({ ok: z.boolean() }), {}),
+  oauthExchange: (code: string) =>
+    request('auth/oauth/exchange', z.object({ user: userSchema, firstLogin: z.boolean() }), { code, client: 'web' }),
   history: (signal?: AbortSignal) => request('history', historySchema, undefined, signal),
   saveResult: (scanId: string) => request('history', z.object({ id: z.string() }), { scanId }),
   scan: (

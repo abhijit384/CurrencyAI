@@ -1,8 +1,9 @@
 import { SymbolView, type AndroidSymbol } from 'expo-symbols';
 import { Tabs } from 'expo-router';
 import type { ColorValue } from 'react-native';
-import { colors } from '@/theme';
+import { palette } from '@/theme';
 import { voiceGuidance } from '@/accessibility/VoiceAssistantService';
+import { useSettings } from '@/contexts/SettingsContext';
 
 type TabIconProps = {
   android: AndroidSymbol;
@@ -16,6 +17,8 @@ function tabIcon({ android, ios }: TabIconProps) {
 }
 
 export default function TabsLayout() {
+  const { theme } = useSettings();
+  const current = palette(theme);
   return (
     <Tabs
       screenListeners={({ navigation }) => ({
@@ -24,18 +27,18 @@ export default function TabsLayout() {
         },
       })}
       screenOptions={{
-        headerStyle: { backgroundColor: colors.background },
-        headerTintColor: colors.text,
+        headerStyle: { backgroundColor: current.background },
+        headerTintColor: current.text,
         tabBarStyle: {
-          backgroundColor: colors.surface,
-          borderTopColor: colors.border,
+          backgroundColor: current.surface,
+          borderTopColor: current.border,
           height: 72,
           paddingTop: 7,
           paddingBottom: 7,
         },
         tabBarLabelStyle: { fontSize: 12, fontWeight: '700' },
-        tabBarActiveTintColor: colors.emerald,
-        tabBarInactiveTintColor: colors.textMuted,
+        tabBarActiveTintColor: current.emerald,
+        tabBarInactiveTintColor: current.textMuted,
       }}
     >
       <Tabs.Screen

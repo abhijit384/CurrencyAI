@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { WebVoiceManager } from '../lib/speech';
+import { screenGuidance, WebVoiceManager } from '../lib/speech';
 import { parsePreferences } from '../hooks/usePreferences';
 import { resultSpeech, type ScanResult } from '../lib/contracts';
 class Utterance {
@@ -71,7 +71,8 @@ describe('web voice ownership and engine recovery', () => {
     voice.announceScreen('/scan');
     voice.announceScreen('/history');
     vi.advanceTimersByTime(100);
-    expect(texts()).toEqual(['Scan history.']);
+    expect(texts()).toHaveLength(1);
+    expect(texts()[0]).toContain('Scan history.');
   });
   it('ignores stale component callbacks and stale cancellations', () => {
     const voice = manager();
@@ -80,7 +81,21 @@ describe('web voice ownership and engine recovery', () => {
     voice.announceStep('Old scan result.', 'old-result', '/scan');
     voice.cancel('/scan');
     vi.advanceTimersByTime(100);
-    expect(texts()).toEqual(['Scan history.']);
+    expect(texts()).toHaveLength(1);
+    expect(texts()[0]).toContain('Scan history.');
+  });
+  it('delivers complete route guidance as sequential speech chunks', () => {
+    const voice = manager();
+    voice.announceScreen('/signup');
+    vi.advanceTimersByTime(100);
+    for (let index = 0; index < 8; index += 1) {
+      played.at(-1)?.onend?.();
+      vi.advanceTimersByTime(80);
+    }
+    expect(texts().join(' ')).toContain('Create your CurrencyAI account.');
+    expect(texts().join(' ')).toContain('No phone verification code is sent.');
+    expect(texts().length).toBeGreaterThan(1);
+    expect(screenGuidance['/signup']).toContain(texts()[0]);
   });
   it('analyzing is once and result replaces processing', () => {
     const voice = manager();

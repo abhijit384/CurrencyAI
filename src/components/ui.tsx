@@ -17,13 +17,14 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, radii, spacing } from '@/theme';
+import { colors, palette, radii, spacing } from '@/theme';
 import { useSettings } from '@/contexts/SettingsContext';
 
 export function Screen({ children, style, ...props }: PropsWithChildren<ViewProps>) {
+  const { theme } = useSettings();
   return (
-    <LinearGradient colors={['#06100C', '#091712', '#050A08']} style={styles.screenGradient}>
-      <View pointerEvents="none" style={styles.ambientGlow} />
+    <LinearGradient colors={theme === 'light' ? ['#F5F8F4', '#EAF2EC', '#F5F8F4'] : ['#06100C', '#091712', '#050A08']} style={styles.screenGradient}>
+      <View pointerEvents="none" style={[styles.ambientGlow, theme === 'light' && { backgroundColor: '#087b5212' }]} />
       <SafeAreaView style={[styles.screen, style]} {...props}>
         {children}
       </SafeAreaView>
@@ -31,11 +32,13 @@ export function Screen({ children, style, ...props }: PropsWithChildren<ViewProp
   );
 }
 export function GlassPanel({ children, style, ...props }: PropsWithChildren<ViewProps>) {
+  const { theme } = useSettings();
+  const current = palette(theme);
   return (
-    <BlurView intensity={28} tint="dark" style={[styles.panel, style]} {...props}>
+    <BlurView intensity={theme === 'light' ? 8 : 28} tint={theme} style={[styles.panel, { backgroundColor: current.surface, borderColor: current.border, shadowOpacity: theme === 'light' ? 0.1 : 0.35 }, style]} {...props}>
       <LinearGradient
         pointerEvents="none"
-        colors={['rgba(255,255,255,0.055)', 'rgba(48,217,139,0.015)']}
+        colors={theme === 'light' ? ['rgba(255,255,255,0.75)', 'rgba(48,217,139,0.025)'] : ['rgba(255,255,255,0.055)', 'rgba(48,217,139,0.015)']}
         style={StyleSheet.absoluteFill}
       />
       {children}
@@ -49,6 +52,8 @@ export function DepthButton({
   ...props
 }: PropsWithChildren<PressableProps>) {
   const { settings } = useSettings();
+  const { theme } = useSettings();
+  const current = palette(theme);
   return (
     <Pressable
       accessible
@@ -58,14 +63,15 @@ export function DepthButton({
       disabled={disabled}
       style={(state) => [
         styles.button,
+        { borderColor: current.border, shadowColor: current.emerald },
         state.pressed && (settings.reducedMotion ? { opacity: 0.92 } : styles.buttonPressed),
         disabled && styles.disabled,
         typeof style === 'function' ? style(state) : style,
       ]}
       {...props}
     >
-      <LinearGradient colors={['#31DF91', '#138A58']} style={styles.buttonGradient}>
-        <Text style={[styles.buttonText, settings.largeText && { fontSize: 20 }]}>{children}</Text>
+      <LinearGradient colors={theme === 'light' ? ['#20B87B', '#087B52'] : ['#31DF91', '#138A58']} style={styles.buttonGradient}>
+        <Text style={[styles.buttonText, { color: '#FFFFFF' }, settings.largeText && { fontSize: 20 }]}>{children}</Text>
       </LinearGradient>
     </Pressable>
   );

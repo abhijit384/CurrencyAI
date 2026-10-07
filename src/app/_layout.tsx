@@ -7,7 +7,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { ScanProvider } from '@/contexts/ScanContext';
-import { colors } from '@/theme';
+import { palette } from '@/theme';
 import { checkApiHealth } from '@/api/client';
 
 export default function RootLayout() {
@@ -24,7 +24,7 @@ export default function RootLayout() {
           <VoiceGuidanceProvider>
             <AuthProvider>
               <ScanProvider>
-                <StatusBar style="light" />
+                <ThemedStatusBar />
                 <AccessibleStack />
               </ScanProvider>
             </AuthProvider>
@@ -35,8 +35,15 @@ export default function RootLayout() {
   );
 }
 
+function ThemedStatusBar() {
+  const { theme } = useSettings();
+  return <StatusBar style={theme === 'light' ? 'dark' : 'light'} />;
+}
+
 function AccessibleStack() {
   const { settings } = useSettings();
+  const { theme } = useSettings();
+  const current = palette(theme);
   const { user, loading } = useAuth();
   const route = usePathname();
   const { ready } = useVoiceEnvironment();
@@ -52,9 +59,9 @@ function AccessibleStack() {
   return (
     <Stack
       screenOptions={{
-        headerStyle: { backgroundColor: colors.background },
-        headerTintColor: colors.text,
-        contentStyle: { backgroundColor: colors.background },
+        headerStyle: { backgroundColor: current.background },
+        headerTintColor: current.text,
+        contentStyle: { backgroundColor: current.background },
         animation: settings.reducedMotion ? 'none' : 'fade',
       }}
     >

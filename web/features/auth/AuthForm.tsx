@@ -7,6 +7,7 @@ import { useAuth } from '@/components/Providers';
 import { Icon } from '@/components/Icon';
 import { Loading } from '@/components/States';
 import { useWebVoice } from '@/components/WebVoiceGuidanceProvider';
+import { ProviderButtons } from './ProviderButtons';
 export type AuthMode = 'login' | 'signup' | 'verify' | 'forgot-password' | 'reset-password';
 const titles: Record<AuthMode, string> = {
   login: 'Welcome back.',
@@ -241,6 +242,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
               ? 'We’ll email a code if your account can be recovered.'
               : 'Accessible assistance starts here.'}
         </p>
+        {(mode === 'login' || mode === 'signup') && <ProviderButtons mode={mode} />}
         {mode === 'verify' && !challenge && !error ? (
           <Loading message="Loading verification…" />
         ) : (

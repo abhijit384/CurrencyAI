@@ -67,6 +67,19 @@ export async function prepareImage(file: File) {
     const canvas = document.createElement('canvas'); canvas.width = dimensions.width; canvas.height = dimensions.height;
     const context = canvas.getContext('2d'); if (!context) throw new Error('Image preparation is unavailable. Try another browser.');
     context.fillStyle = '#ffffff'; context.fillRect(0,0,canvas.width,canvas.height); context.drawImage(image,0,0,canvas.width,canvas.height);
-    return { imageBase64:canvas.toDataURL('image/jpeg',.9).split(',')[1]!, ...dimensions,mimeType:'image/jpeg' as const };
+    const encoded = await new Promise<string>((resolve, reject) => {
+      canvas.toBlob((blob) => {
+        if (!blob) return reject(new Error('Image preparation is unavailable. Try another browser.'));
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Image preparation is unavailable. Try another browser.'));
+        reader.onload = () => {
+          const value = typeof reader.result === 'string' ? reader.result.split(',')[1] : undefined;
+          if (value) resolve(value);
+          else reject(new Error('Image preparation is unavailable. Try another browser.'));
+        };
+        reader.readAsDataURL(blob);
+      },'image/jpeg',.86);
+    });
+    return { imageBase64:encoded, ...dimensions,mimeType:'image/jpeg' as const };
   } finally { URL.revokeObjectURL(url); }
 }

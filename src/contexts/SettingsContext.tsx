@@ -1,4 +1,4 @@
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   createContext,
@@ -12,6 +12,7 @@ import type { Language, TranslationKey } from '@/i18n/translations';
 import { translations } from '@/i18n/translations';
 
 export interface AppSettings {
+  themeMode: 'system' | 'light' | 'dark';
   voiceGuidance: boolean;
   speechRate: number;
   haptics: boolean;
@@ -24,6 +25,7 @@ export interface AppSettings {
   language: Language;
 }
 const initial: AppSettings = {
+  themeMode: 'system',
   voiceGuidance: true,
   speechRate: 0.9,
   haptics: true,
@@ -38,17 +40,20 @@ const initial: AppSettings = {
 
 const SettingsContext = createContext<{
   settings: AppSettings;
+  theme: 'light' | 'dark';
   hydrated: boolean;
   update: (value: Partial<AppSettings>) => void;
   t: (key: TranslationKey) => string;
 }>({
   settings: initial,
+  theme: 'dark',
   hydrated: false,
   update: () => undefined,
   t: (key) => translations.en[key],
 });
 
 export function SettingsProvider({ children }: PropsWithChildren) {
+  const systemColorScheme = useColorScheme();
   const [settings, setSettings] = useState(initial);
   const [hydrated, setHydrated] = useState(false);
   const [systemReducedMotion, setSystemReducedMotion] = useState(false);
@@ -77,11 +82,12 @@ export function SettingsProvider({ children }: PropsWithChildren) {
   const context = useMemo(
     () => ({
       settings: { ...settings, reducedMotion: settings.reducedMotion || systemReducedMotion },
+      theme: settings.themeMode === 'system' ? (systemColorScheme === 'light' ? 'light' : 'dark') : settings.themeMode,
       hydrated,
       update,
       t: (key: TranslationKey) => translations[settings.language][key],
     }),
-    [settings, hydrated, systemReducedMotion],
+    [settings, hydrated, systemReducedMotion, systemColorScheme],
   );
   return <SettingsContext.Provider value={context}>{children}</SettingsContext.Provider>;
 }

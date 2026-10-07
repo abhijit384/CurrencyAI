@@ -24,6 +24,10 @@ export default defineConfig({
       SMTP_USER: '',
       SMTP_PASS: '',
       EMAIL_FROM: '',
+      GOOGLE_OAUTH_CLIENT_ID: '',
+      GOOGLE_OAUTH_CLIENT_SECRET: '',
+      MICROSOFT_OAUTH_CLIENT_ID: '',
+      MICROSOFT_OAUTH_CLIENT_SECRET: '',
     },
   },
 });

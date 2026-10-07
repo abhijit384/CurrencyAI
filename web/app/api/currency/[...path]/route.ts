@@ -61,6 +61,14 @@ async function handle(req: NextRequest, path: string) {
     jar.delete('currencyai_reset');
     return respond({ ok: true });
   }
+  const oauthStart = /^auth\/oauth\/(google|microsoft)\/start$/.exec(path);
+  if (oauthStart && !post) {
+    if (req.nextUrl.searchParams.get('client') !== 'web') return respond({ code: 'OAUTH_REQUEST_INVALID' }, 400);
+    const origin = process.env.CURRENCYAI_API_URL || 'http://127.0.0.1:5000';
+    const target = new URL(`/auth/oauth/${oauthStart[1]}/start`, origin);
+    target.searchParams.set('client', 'web');
+    return NextResponse.redirect(target, 303);
+  }
   const challenge = () => {
     try {
       return challengeSchema.parse(JSON.parse(jar.get('currencyai_challenge')?.value ?? ''));
@@ -93,6 +101,7 @@ async function handle(req: NextRequest, path: string) {
     const map: Record<string, string> = {
       'auth/login': '/auth/login',
       'auth/signup': '/auth/signup',
+      'auth/oauth/exchange': '/auth/oauth/exchange',
       'auth/profile': '/auth/profile',
       'auth/password/forgot': '/auth/password/forgot',
       scan: '/web/scan',
@@ -203,7 +212,7 @@ async function handle(req: NextRequest, path: string) {
     if (typeof value.token === 'string') {
       jar.set('currencyai_session', value.token, { ...options, maxAge: 7 * 86400 });
       jar.delete('currencyai_challenge');
-      return respond({ user: value.user });
+      return respond({ user: value.user, ...(target === '/auth/oauth/exchange' ? { firstLogin: value.firstLogin === true } : {}) });
     }
     if (target === '/auth/password/reset') jar.delete('currencyai_reset');
     return respond(value);

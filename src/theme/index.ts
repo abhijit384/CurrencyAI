@@ -37,3 +37,15 @@ export const authTheme = {
   controlHeight: 56,
   motionMs: 360,
 } as const;
+
+export type AppThemeMode = 'light' | 'dark';
+export function palette(mode: AppThemeMode) {
+  return mode === 'light'
+    ? { ...colors, background: '#F5F8F4', surface: '#FFFFFF', surfaceStrong: '#E7F0E9', emerald: '#087B52', emeraldDark: '#086642', gold: '#73510F', text: '#14271E', textMuted: '#40584C', danger: '#A5232D', warning: '#73510F', border: '#C8D8CD' }
+    : colors;
+}
+export function authPalette(mode: AppThemeMode) {
+  return mode === 'light'
+    ? { ...authTheme, background: '#F5F8F4', backgroundEnd: '#EAF2EC', surface: '#FFFFFF', field: '#FFFFFF', border: '#9EB6A6', text: '#14271E', muted: '#40584C', emerald: '#087B52', emeraldDark: '#086642', mint: '#075E3B', gold: '#73510F', danger: '#A5232D', success: '#075E3B' }
+    : authTheme;
+}

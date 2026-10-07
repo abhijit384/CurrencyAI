@@ -11,10 +11,13 @@ import {
   historyRecognitionStatus,
   type HistoryEntry,
 } from '@/accessibility/historyLabel';
-import { colors, spacing } from '@/theme';
+import { palette, spacing } from '@/theme';
+import { useSettings } from '@/contexts/SettingsContext';
 
 export default function History() {
   const voice = useScreenVoice('history', voiceStrings.history);
+  const { theme } = useSettings();
+  const current = palette(theme);
   const [items, setItems] = useState<HistoryEntry[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -46,11 +49,11 @@ export default function History() {
   );
   return (
     <Screen>
-      <Text accessibilityRole="header" style={styles.amount}>
+      <Text accessibilityRole="header" style={[styles.amount, { color: current.text }]}>
         Scan history
       </Text>
       {error ? (
-        <Text accessibilityRole="alert" style={styles.muted}>
+        <Text accessibilityRole="alert" style={[styles.muted, { color: current.textMuted }]}>
           {error}
         </Text>
       ) : null}
@@ -58,7 +61,7 @@ export default function History() {
         data={items}
         keyExtractor={(item) => item.id}
         ListEmptyComponent={
-          <Text style={styles.muted}>
+          <Text style={[styles.muted, { color: current.textMuted }]}>
             {loading
               ? 'Loading saved scans.'
               : error
@@ -69,11 +72,11 @@ export default function History() {
         contentContainerStyle={styles.list}
         renderItem={({ item }) => (
           <GlassPanel accessible accessibilityLabel={historyLabel(item)}>
-            <Text style={styles.amount}>
+            <Text style={[styles.amount, { color: current.text }]}>
               {item.denomination ? `₹${item.denomination}` : historyRecognitionStatus(item.status)}
             </Text>
-            <Text style={styles.muted}>{new Date(item.createdAt).toLocaleString()}</Text>
-            <Text style={styles.muted}>
+            <Text style={[styles.muted, { color: current.textMuted }]}>{new Date(item.createdAt).toLocaleString()}</Text>
+            <Text style={[styles.muted, { color: current.textMuted }]}>
               {item.confidenceLevel
                 ? `${item.confidenceLevel.toLowerCase()} recognition confidence`
                 : 'Recognition confidence unavailable'}
@@ -97,6 +100,6 @@ export default function History() {
 const styles = StyleSheet.create({
   list: { gap: spacing.md, paddingVertical: spacing.md },
   actions: { gap: spacing.sm },
-  amount: { color: colors.text, fontSize: 22, fontWeight: '800' },
-  muted: { color: colors.textMuted, fontSize: 16 },
+  amount: { fontSize: 22, fontWeight: '800' },
+  muted: { fontSize: 16 },
 });

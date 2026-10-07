@@ -3,7 +3,7 @@ import { DepthButton, GlassPanel } from '@/components/ui';
 import { useSettings, type AppSettings } from '@/contexts/SettingsContext';
 import { useScreenVoice } from './VoiceGuidanceProvider';
 import { RepeatInstruction } from './VoiceControls';
-import { colors, spacing } from '@/theme';
+import { palette, spacing } from '@/theme';
 
 const toggles: [keyof AppSettings, string, string][] = [
   [
@@ -34,13 +34,14 @@ const toggles: [keyof AppSettings, string, string][] = [
   ],
 ];
 export function AccessibilityPreferences({ voice }: { voice: ReturnType<typeof useScreenVoice> }) {
-  const { settings, update } = useSettings();
+  const { settings, update, theme } = useSettings();
+  const current = palette(theme);
   return (
     <View style={styles.content}>
       <GlassPanel>
         {toggles.map(([key, label, hint]) => (
           <View key={key} style={styles.row}>
-            <Text style={styles.label} accessible={false}>
+            <Text style={[styles.label, { color: current.text }]} accessible={false}>
               {label}
             </Text>
             <Switch
@@ -56,7 +57,7 @@ export function AccessibilityPreferences({ voice }: { voice: ReturnType<typeof u
         ))}
       </GlassPanel>
       <GlassPanel>
-        <Text accessibilityRole="header" style={styles.heading}>
+        <Text accessibilityRole="header" style={[styles.heading, { color: current.text }]}>
           Speech speed
         </Text>
         {(
@@ -86,6 +87,6 @@ export function AccessibilityPreferences({ voice }: { voice: ReturnType<typeof u
 const styles = StyleSheet.create({
   content: { gap: spacing.md, paddingBottom: spacing.lg },
   row: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  label: { color: colors.text, fontSize: 18, flex: 1 },
-  heading: { color: colors.text, fontSize: 22, fontWeight: '800', marginBottom: spacing.md },
+  label: { fontSize: 18, flex: 1 },
+  heading: { fontSize: 22, fontWeight: '800', marginBottom: spacing.md },
 });

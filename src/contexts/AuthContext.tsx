@@ -64,6 +64,7 @@ interface AuthValue {
   clearPasswordReset: () => void;
   hasPasswordReset: () => boolean;
   passwordResetComplete: boolean;
+  completeOAuth: (code: string, signal?: AbortSignal) => Promise<boolean>;
   acknowledgePasswordReset: () => void;
   logout: () => Promise<void>;
 }
@@ -161,6 +162,16 @@ export function AuthProvider({ children }: PropsWithChildren) {
       clearPasswordReset: () => reset.current.clear(),
       hasPasswordReset: () => reset.current.valid(),
       passwordResetComplete,
+      completeOAuth: async (code, signal) => {
+        const result = await post<{ token: string; user: User; firstLogin: boolean }>(
+          '/auth/oauth/exchange', { code, client: 'mobile' }, signal,
+        );
+        checkActive(signal);
+        await tokenStorage.set(result.token);
+        if (signal?.aborted) { await tokenStorage.clear(); return false; }
+        setUser(result.user);
+        return result.firstLogin;
+      },
       acknowledgePasswordReset: () => setPasswordResetComplete(false),
       logout: async () => {
         reset.current.clear();

@@ -41,7 +41,29 @@ ALTER TABLE otp_challenges ADD COLUMN IF NOT EXISTS pending_phone_number TEXT;
 ALTER TABLE otp_challenges ADD COLUMN IF NOT EXISTS pending_date_of_birth TEXT;
 ALTER TABLE password_reset_challenges ADD COLUMN IF NOT EXISTS pending_phone_number TEXT;
 ALTER TABLE password_reset_challenges ADD COLUMN IF NOT EXISTS pending_date_of_birth TEXT;
-CREATE UNIQUE INDEX IF NOT EXISTS users_phone_number_unique ON users(phone_number) WHERE phone_number IS NOT NULL;`;
+CREATE UNIQUE INDEX IF NOT EXISTS users_phone_number_unique ON users(phone_number) WHERE phone_number IS NOT NULL;
+CREATE TABLE IF NOT EXISTS auth_identities (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  provider TEXT NOT NULL CHECK (provider IN ('google','microsoft')),
+  provider_subject TEXT NOT NULL,
+  provider_email TEXT NOT NULL,
+  provider_email_verified INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE(provider, provider_subject)
+);
+CREATE INDEX IF NOT EXISTS auth_identities_user ON auth_identities(user_id);
+CREATE TABLE IF NOT EXISTS oauth_states (
+  state_hash TEXT PRIMARY KEY, provider TEXT NOT NULL CHECK(provider IN ('google','microsoft')),
+  client TEXT NOT NULL CHECK(client IN ('web','mobile')), redirect_uri TEXT NOT NULL,
+  nonce TEXT NOT NULL, code_verifier TEXT NOT NULL, expires_at BIGINT NOT NULL, consumed_at BIGINT
+);
+CREATE TABLE IF NOT EXISTS oauth_login_grants (
+  code_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  client TEXT NOT NULL CHECK(client IN ('web','mobile')), first_login INTEGER NOT NULL DEFAULT 0,
+  expires_at BIGINT NOT NULL, consumed_at BIGINT
+);`;
 /** Additive, transactional initialization. Never drops tables or overwrites user data. */
 export async function migratePostgres(pool: Pool) {
   const client = await pool.connect();

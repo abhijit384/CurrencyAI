@@ -12,7 +12,7 @@ import {
   type RecognitionDecision,
   type PredictionMode,
 } from '@/types/recognition';
-import { colors, spacing } from '@/theme';
+import { palette, spacing } from '@/theme';
 import { RECOGNITION_MODE } from '@/config/environment';
 import { unknownAcceptableQuality } from '@/camera/ImageQualityAnalyzer';
 import { recognizeOnDevice } from '@/scan/recognizeOnDevice';
@@ -23,7 +23,8 @@ import { StaleScanError } from '@/scan/ScanLifecycle';
 
 export default function Processing() {
   const { state, runScan, getTransaction } = useScan();
-  const { settings } = useSettings();
+  const { settings, theme } = useSettings();
+  const current = palette(theme);
   const scanId = state.scanId;
   const navigation = useNavigation();
   const currentVoice = useRef<ReturnType<typeof useScreenVoice> | null>(null);
@@ -176,13 +177,13 @@ export default function Processing() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.screen}>
-        <Text style={styles.eyebrow}>CURRENCY INTELLIGENCE</Text>
+        <Text style={[styles.eyebrow, { color: current.gold }]}>CURRENCY INTELLIGENCE</Text>
         <ProcessingRing reducedMotion={settings.reducedMotion} />
-        <Text accessibilityRole="header" style={styles.title}>
+        <Text accessibilityRole="header" style={[styles.title, { color: current.text }]}>
           {processingMessage}
         </Text>
-        <Text style={styles.subtitle}>Processing the captured image securely.</Text>
-        <Text style={styles.status}>Keep this screen open</Text>
+        <Text style={[styles.subtitle, { color: current.textMuted }]}>Processing the captured image securely.</Text>
+        <Text style={[styles.status, { color: current.emerald }]}>Keep this screen open</Text>
         <RepeatInstruction voice={voice} />
       </ScrollView>
     </Screen>
@@ -196,14 +197,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing.lg,
   },
-  eyebrow: { color: colors.gold, fontSize: 12, fontWeight: '800', letterSpacing: 2.1 },
-  title: { color: colors.text, fontSize: 30, fontWeight: '900' },
+  eyebrow: { fontSize: 12, fontWeight: '800', letterSpacing: 2.1 },
+  title: { fontSize: 30, fontWeight: '900' },
   subtitle: {
-    color: colors.textMuted,
     fontSize: 18,
     lineHeight: 27,
     textAlign: 'center',
     maxWidth: 320,
   },
-  status: { color: colors.emerald, fontSize: 15, fontWeight: '700', marginTop: spacing.sm },
+  status: { fontSize: 15, fontWeight: '700', marginTop: spacing.sm },
 });
