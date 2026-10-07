@@ -50,11 +50,15 @@ export const passwordResetService = {
     requesting.add(email);
     try {
       const user = await userRepository.findByEmail(email);
+      // An unverified OAuth contact must not authorize recovery of a provider identity.
+      // Existing email/password accounts keep their established recovery behavior.
+      const unverifiedOAuth = user && !user.email_verified_at
+        ? await database.get('SELECT id FROM auth_identities WHERE user_id = ?', user.id) : undefined;
       // Unknown addresses get an indistinguishable challenge, but no unsolicited email.
       const challenge = await otpService.create({
         purpose: 'password_reset',
         email,
-        userId: user?.id,
+        userId: unverifiedOAuth ? undefined : user?.id,
       });
       return { ...challenge, message };
     } finally {

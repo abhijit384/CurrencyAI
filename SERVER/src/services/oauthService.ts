@@ -4,6 +4,7 @@ import { database } from '../config/database.js';
 import { userRepository, type UserRow } from '../repositories/userRepository.js';
 import { oauthRepository, OAUTH_GRANT_TTL_MS, hashOAuthValue, type OAuthClient, type OAuthProvider } from '../repositories/oauthRepository.js';
 import { authService } from './authService.js';
+import { normalizeEmail, validEmail } from '../config/publicAuthPolicy.js';
 
 const GOOGLE_REDIRECT = 'https://currencyai-5lac.onrender.com/auth/oauth/google/callback';
 const MICROSOFT_REDIRECT = 'https://currencyai-5lac.onrender.com/auth/oauth/microsoft/callback';
@@ -56,9 +57,9 @@ async function fetchJwks(uri: string) {
 }
 type IdentityClaims = {
   iss?: unknown; aud?: unknown; exp?: unknown; nbf?: unknown; iat?: unknown; nonce?: unknown;
-  sub?: unknown; email?: unknown; email_verified?: unknown; name?: unknown; tid?: unknown; azp?: unknown;
+  sub?: unknown; email?: unknown; email_verified?: unknown; preferred_username?: unknown; name?: unknown; tid?: unknown; azp?: unknown;
 };
-async function validateIdToken(provider: OAuthProvider, token: string, clientId: string, nonce: string): Promise<{ sub: string; email: string; name: string; emailVerified: true }> {
+async function validateIdToken(provider: OAuthProvider, token: string, clientId: string, nonce: string): Promise<{ sub: string; email: string; name: string; emailVerified: boolean }> {
   const parts = token.split('.');
   if (parts.length !== 3) fail('OAUTH_IDENTITY_INVALID');
   let header: Record<string, unknown>, claims: IdentityClaims;
@@ -67,14 +68,15 @@ async function validateIdToken(provider: OAuthProvider, token: string, clientId:
     claims = JSON.parse(Buffer.from(parts[1]!, 'base64url').toString('utf8')) as IdentityClaims;
   } catch { return fail('OAUTH_IDENTITY_INVALID'); }
   if (header.alg !== 'RS256' || typeof header.kid !== 'string' || typeof claims.sub !== 'string' ||
-      typeof claims.email !== 'string' || typeof claims.name !== 'string' || claims.email_verified !== true ||
+      !claims.sub ||
       claims.nonce !== nonce || typeof claims.exp !== 'number' || claims.exp <= Date.now() / 1000 ||
       (typeof claims.nbf === 'number' && claims.nbf > Date.now() / 1000) ||
       typeof claims.iat !== 'number' || claims.iat > Date.now() / 1000 + 60) fail('OAUTH_IDENTITY_INVALID');
   const aud = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
   if (!aud.includes(clientId) || (aud.length > 1 && claims.azp !== clientId)) fail('OAUTH_IDENTITY_INVALID');
   if (provider === 'google') {
-    if (!GOOGLE_ISSUERS.has(String(claims.iss))) fail('OAUTH_IDENTITY_INVALID');
+    if (!GOOGLE_ISSUERS.has(String(claims.iss)) || claims.email_verified !== true ||
+        typeof claims.email !== 'string' || typeof claims.name !== 'string') fail('OAUTH_IDENTITY_INVALID');
   } else {
     const tid = typeof claims.tid === 'string' ? claims.tid : '';
     if (!/^[0-9a-f-]{36}$/i.test(tid) || claims.iss !== `https://login.microsoftonline.com/${tid}/v2.0`) fail('OAUTH_IDENTITY_INVALID');
@@ -86,7 +88,14 @@ async function validateIdToken(provider: OAuthProvider, token: string, clientId:
   const publicKey = createPublicKey({ key: key as never, format: 'jwk' });
   const valid = verifySignature('RSA-SHA256', Buffer.from(`${parts[0]}.${parts[1]}`), publicKey, Buffer.from(parts[2]!, 'base64url'));
   if (!valid) fail('OAUTH_IDENTITY_INVALID');
-  return { sub: claims.sub, email: claims.email.toLowerCase(), name: claims.name, emailVerified: true };
+  // Microsoft authenticates the signed subject, not Google's email_verified claim.
+  // Email-like username claims are contact hints only: never proof of mailbox ownership.
+  const contact = typeof claims.email === 'string' && validEmail(claims.email) ? claims.email
+    : provider === 'microsoft' && typeof claims.preferred_username === 'string' && validEmail(claims.preferred_username)
+      ? claims.preferred_username : null;
+  if (!contact) fail('OAUTH_IDENTITY_INVALID');
+  return { sub: claims.sub, email: normalizeEmail(contact),
+    name: typeof claims.name === 'string' ? claims.name : 'CurrencyAI user', emailVerified: provider === 'google' };
 }
 export const oauthService = {
   async start(provider: OAuthProvider, client: OAuthClient) {
@@ -181,7 +190,7 @@ function nextExchangeAttempt(hash: string) {
   return count;
 }
 
-async function databaseIdentityLogin(provider: OAuthProvider, identity: { sub: string; email: string; name: string; emailVerified: true }, client: OAuthClient) {
+async function databaseIdentityLogin(provider: OAuthProvider, identity: { sub: string; email: string; name: string; emailVerified: boolean }, client: OAuthClient) {
   const result = await database.transaction(async () => {
     const linked = await oauthRepository.findIdentity(provider, identity.sub);
     let user: UserRow | undefined;
@@ -191,7 +200,7 @@ async function databaseIdentityLogin(provider: OAuthProvider, identity: { sub: s
       if (await userRepository.findByEmail(identity.email)) fail('ACCOUNT_LINK_REQUIRED', 409);
       try {
         user = await userRepository.create(identity.name.slice(0, 80) || 'CurrencyAI user', identity.email,
-          OAUTH_ONLY_PASSWORD, true);
+          OAUTH_ONLY_PASSWORD, identity.emailVerified);
         firstLogin = true;
       } catch (error) {
         if (/users_email|unique|23505|SQLITE_CONSTRAINT/i.test(String(error))) fail('ACCOUNT_LINK_REQUIRED', 409);

@@ -1,10 +1,12 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { generateKeyPairSync, sign } from 'node:crypto';
+import { generateKeyPairSync, randomUUID, sign } from 'node:crypto';
 import { database, db } from '../src/config/database.js';
 import { oauthRepository, OAUTH_GRANT_TTL_MS, hashOAuthValue } from '../src/repositories/oauthRepository.js';
 import { userRepository } from '../src/repositories/userRepository.js';
 import { authService } from '../src/services/authService.js';
 import { oauthService } from '../src/services/oauthService.js';
+import { passwordResetService } from '../src/services/passwordResetService.js';
+import { otpService } from '../src/services/otpService.js';
 import { env } from '../src/config/env.js';
 
 afterAll(async () => { await database.close(); });
@@ -54,7 +56,7 @@ async function startGoogle(identity: { sub: string; email: string; nonce?: strin
   });
   return oauthService.callback('google', state, 'provider-authorization-code');
 }
-async function startMicrosoft(identity: { sub: string; email: string }) {
+async function startMicrosoft(identity: { sub: string; email: string }, extraClaims: Record<string, unknown> = {}) {
   const tid = '00112233-4455-6677-8899-aabbccddeeff';
   const issuer = `https://login.microsoftonline.com/${tid}/v2.0`;
   const tokenEndpoint = 'https://login.microsoftonline.com/common/oauth2/v2.0/token';
@@ -69,14 +71,7 @@ async function startMicrosoft(identity: { sub: string; email: string }) {
     issuer, authorization_endpoint: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
     token_endpoint: tokenEndpoint, jwks_uri: jwksUri,
   };
-  const authorize = new URL(await oauthService.start('microsoft', 'web'));
-  const state = authorize.searchParams.get('state')!;
-  const saved = await database.get<{ nonce: string }>('SELECT nonce FROM oauth_states WHERE state_hash = ?', hashOAuthValue(state));
-  const token = idToken({
-    iss: issuer, aud: 'currencyai-test-microsoft-client', exp: Math.floor(Date.now() / 1000) + 300,
-    iat: Math.floor(Date.now() / 1000), nonce: saved!.nonce, tid, sub: identity.sub,
-    email: identity.email, email_verified: true, name: 'Microsoft OAuth Test User',
-  });
+  let token = '';
   vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
     const url = String(input);
     if (url.includes('.well-known/openid-configuration')) return Response.json(discovery);
@@ -84,6 +79,14 @@ async function startMicrosoft(identity: { sub: string; email: string }) {
     if (url === jwksUri) return Response.json({ keys: [{ ...exportedJwk, kid: 'currencyai-test-key', alg: 'RS256', use: 'sig' }] });
     return new Response('{}', { status: 404 });
   }));
+  const authorize = new URL(await oauthService.start('microsoft', 'web'));
+  const state = authorize.searchParams.get('state')!;
+  const saved = await database.get<{ nonce: string }>('SELECT nonce FROM oauth_states WHERE state_hash = ?', hashOAuthValue(state));
+  token = idToken({
+    iss: issuer, aud: 'currencyai-test-microsoft-client', exp: Math.floor(Date.now() / 1000) + 300,
+    iat: Math.floor(Date.now() / 1000), nonce: saved!.nonce, tid, sub: identity.sub,
+    email: identity.email, name: 'Microsoft OAuth Test User', ...extraClaims,
+  });
   return oauthService.callback('microsoft', state, 'provider-authorization-code');
 }
 
@@ -192,8 +195,53 @@ describe('server-mediated OAuth storage and exchange', () => {
       'SELECT provider,client FROM oauth_login_grants WHERE code_hash = ?', hash,
     )).toEqual({ provider: 'microsoft', client: 'web' });
     await expect(oauthService.exchange(callback.code, 'web')).resolves.toMatchObject({
-      user: { email: 'microsoft@example.test' }, firstLogin: true,
+      user: { email: 'microsoft@example.test', emailVerified: false }, firstLogin: true,
     });
+  });
+
+  it('allows returning Microsoft sign-in by the signed subject without changing stored email', async () => {
+    const first = await startMicrosoft({ sub: 'returning-ms', email: 'first@example.test' });
+    const session = await oauthService.exchange(first.code, 'web');
+    const next = await startMicrosoft({ sub: 'returning-ms', email: 'changed@example.test' });
+    await expect(oauthService.exchange(next.code, 'web')).resolves.toMatchObject({
+      user: { id: session.user.id, email: 'first@example.test' }, firstLogin: false,
+    });
+  });
+
+  it('accepts an email-like Microsoft username as an unverified contact hint', async () => {
+    const callback = await startMicrosoft({ sub: 'username-ms', email: 'unused@example.test' }, {
+      email: undefined, preferred_username: ' User@Example.COM ', name: undefined,
+    });
+    await expect(oauthService.exchange(callback.code, 'web')).resolves.toMatchObject({
+      user: { email: 'user@example.com', emailVerified: false, name: 'CurrencyAI user' },
+    });
+  });
+
+  it.each([
+    { aud: 'wrong-client' }, { nonce: 'wrong-nonce' }, { exp: 0 },
+    { iss: 'https://attacker.example.test' },
+    { email: undefined, preferred_username: 'not-an-email' },
+  ])('rejects invalid Microsoft claims without creating an account: %j', async (claims) => {
+    await expect(startMicrosoft({ sub: 'invalid-ms', email: 'invalid@example.test' }, claims))
+      .rejects.toMatchObject({ code: 'OAUTH_IDENTITY_INVALID' });
+    expect(await oauthRepository.findIdentity('microsoft', 'invalid-ms')).toBeUndefined();
+  });
+
+  it('does not merge Microsoft accounts by an unverified contact email', async () => {
+    await userRepository.create('Existing', 'existing-ms@example.test', 'password-hash', true);
+    await expect(startMicrosoft({ sub: 'unlinked-ms', email: 'existing-ms@example.test' }))
+      .rejects.toMatchObject({ code: 'ACCOUNT_LINK_REQUIRED' });
+  });
+
+  it('does not issue password recovery for an unverified Microsoft contact', async () => {
+    await startMicrosoft({ sub: 'recovery-ms', email: 'recovery-ms@example.test' });
+    const create = vi.spyOn(otpService, 'create').mockResolvedValueOnce({
+      challengeId: randomUUID(), emailHint: 'r***@example.test', expiresInSeconds: 300, resendAvailableInSeconds: 60,
+    });
+    try {
+      await passwordResetService.request('recovery-ms@example.test');
+      expect(create).toHaveBeenCalledWith({ purpose: 'password_reset', email: 'recovery-ms@example.test', userId: undefined });
+    } finally { create.mockRestore(); }
   });
 
   it('rejects invalid provider audience and refuses implicit email account merging', async () => {
