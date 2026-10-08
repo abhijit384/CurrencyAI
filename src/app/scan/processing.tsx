@@ -1,10 +1,10 @@
 import { useNavigation } from 'expo-router';
 import { voiceRouter as router } from '@/accessibility/voiceNavigation';
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ApiError, apiRequest } from '@/api/client';
 import { CurrencyDecisionEngine } from '@/decision/CurrencyDecisionEngine';
-import { ProcessingRing, Screen } from '@/components/ui';
+import { GlassPanel, ProcessingRing, ScanFrame, Screen } from '@/components/ui';
 import { useScan } from '@/contexts/ScanContext';
 import { useSettings } from '@/contexts/SettingsContext';
 import {
@@ -177,13 +177,33 @@ export default function Processing() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.screen}>
-        <Text style={[styles.eyebrow, { color: current.gold }]}>CURRENCY INTELLIGENCE</Text>
-        <ProcessingRing reducedMotion={settings.reducedMotion} />
-        <Text accessibilityRole="header" style={[styles.title, { color: current.text }]}>
-          {processingMessage}
-        </Text>
-        <Text style={[styles.subtitle, { color: current.textMuted }]}>Processing the captured image securely.</Text>
-        <Text style={[styles.status, { color: current.emerald }]}>Keep this screen open</Text>
+        <GlassPanel style={styles.processingCard}>
+          <Text style={[styles.eyebrow, { color: current.gold }]}>CURRENCY INTELLIGENCE</Text>
+          {state.imageUri ? (
+            <View style={styles.notePreview}>
+              <Image
+                source={{ uri: state.imageUri }}
+                resizeMode="contain"
+                style={styles.noteImage}
+                accessibilityLabel="Captured currency note being analyzed"
+              />
+              <ScanFrame reducedMotion={settings.reducedMotion} style={styles.noteScanFrame} />
+            </View>
+          ) : null}
+          <ProcessingRing reducedMotion={settings.reducedMotion} />
+          <Text accessibilityRole="header" style={[styles.title, { color: current.text }]}>
+            {processingMessage}
+          </Text>
+          <Text style={[styles.subtitle, { color: current.textMuted }]}>
+            Processing the captured image securely.
+          </Text>
+          <Text
+            accessibilityLiveRegion="polite"
+            style={[styles.status, { color: current.emerald }]}
+          >
+            {state.stage || 'Preparing image'}
+          </Text>
+        </GlassPanel>
         <RepeatInstruction voice={voice} />
       </ScrollView>
     </Screen>
@@ -198,7 +218,24 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
   },
   eyebrow: { fontSize: 12, fontWeight: '800', letterSpacing: 2.1 },
-  title: { fontSize: 30, fontWeight: '900' },
+  processingCard: {
+    width: '100%',
+    maxWidth: 460,
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.lg,
+    borderRadius: 30,
+  },
+  notePreview: {
+    width: '100%',
+    aspectRatio: 1.55,
+    borderRadius: 20,
+    overflow: 'hidden',
+    backgroundColor: 'rgba(0,0,0,0.35)',
+  },
+  noteImage: { width: '100%', height: '100%' },
+  noteScanFrame: { left: '7%', top: '14%', width: '86%', height: '72%' },
+  title: { fontSize: 28, fontWeight: '900', textAlign: 'center' },
   subtitle: {
     fontSize: 18,
     lineHeight: 27,

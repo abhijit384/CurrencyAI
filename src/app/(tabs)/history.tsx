@@ -49,9 +49,15 @@ export default function History() {
   );
   return (
     <Screen>
-      <Text accessibilityRole="header" style={[styles.amount, { color: current.text }]}>
-        Scan history
-      </Text>
+      <View style={styles.headingBlock}>
+        <Text style={[styles.eyebrow, { color: current.gold }]}>YOUR ACTIVITY</Text>
+        <Text accessibilityRole="header" style={[styles.pageTitle, { color: current.text }]}>
+          Scan history
+        </Text>
+        <Text style={[styles.muted, { color: current.textMuted }]}>
+          Your saved note checks, in one place.
+        </Text>
+      </View>
       {error ? (
         <Text accessibilityRole="alert" style={[styles.muted, { color: current.textMuted }]}>
           {error}
@@ -71,11 +77,23 @@ export default function History() {
         }
         contentContainerStyle={styles.list}
         renderItem={({ item }) => (
-          <GlassPanel accessible accessibilityLabel={historyLabel(item)}>
-            <Text style={[styles.amount, { color: current.text }]}>
-              {item.denomination ? `₹${item.denomination}` : historyRecognitionStatus(item.status)}
+          <GlassPanel
+            blur={false}
+            accessible
+            accessibilityLabel={historyLabel(item)}
+            style={styles.historyCard}
+          >
+            <View style={styles.historyTop}>
+              <Text style={[styles.amount, { color: current.gold }]}>
+                {item.denomination
+                  ? `₹${item.denomination}`
+                  : historyRecognitionStatus(item.status)}
+              </Text>
+              <View style={[styles.historyDot, { backgroundColor: current.emerald }]} />
+            </View>
+            <Text style={[styles.muted, { color: current.textMuted }]}>
+              {new Date(item.createdAt).toLocaleString()}
             </Text>
-            <Text style={[styles.muted, { color: current.textMuted }]}>{new Date(item.createdAt).toLocaleString()}</Text>
             <Text style={[styles.muted, { color: current.textMuted }]}>
               {item.confidenceLevel
                 ? `${item.confidenceLevel.toLowerCase()} recognition confidence`
@@ -98,7 +116,13 @@ export default function History() {
   );
 }
 const styles = StyleSheet.create({
-  list: { gap: spacing.md, paddingVertical: spacing.md },
+  list: { gap: spacing.md, paddingVertical: spacing.md, paddingBottom: spacing.lg },
+  headingBlock: { gap: spacing.xs, paddingTop: spacing.md },
+  eyebrow: { fontSize: 10, fontWeight: '800', letterSpacing: 1.8 },
+  pageTitle: { fontSize: 32, lineHeight: 38, fontWeight: '900', letterSpacing: -0.65 },
+  historyCard: { gap: spacing.xs, borderRadius: 24, padding: spacing.lg },
+  historyTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  historyDot: { width: 7, height: 7, borderRadius: 4 },
   actions: { gap: spacing.sm },
   amount: { fontSize: 22, fontWeight: '800' },
   muted: { fontSize: 16 },

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { DepthButton, GlassPanel, Screen } from '@/components/ui';
 import { AuthField } from '@/components/auth/AuthUI';
 import { useAuth } from '@/contexts/AuthContext';
@@ -36,7 +36,12 @@ export default function Profile() {
     try {
       await updateProfile(name, normalizeIndianPhone(phoneNumber), dateOfBirth);
       setNotice('Profile details saved. No phone verification code was sent.');
-      voice.speak('PROFILE_SAVED', 'Your profile details have been saved.', 'INFORMATION', 'STATUS');
+      voice.speak(
+        'PROFILE_SAVED',
+        'Your profile details have been saved.',
+        'INFORMATION',
+        'STATUS',
+      );
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'Could not save your profile.';
       setError(message);
@@ -49,12 +54,35 @@ export default function Profile() {
     <Screen>
       <ScrollView>
         <GlassPanel style={styles.panel}>
-          <Text accessibilityRole="header" style={[styles.name, { color: current.text }]}>
-            {user?.name ?? 'CurrencyAI user'}
+          <View style={styles.identity}>
+            <View
+              style={[
+                styles.avatar,
+                {
+                  borderColor: current.border,
+                  backgroundColor: theme === 'light' ? '#E5F0E8' : '#17372A',
+                },
+              ]}
+            >
+              <Text style={[styles.avatarLetter, { color: current.emerald }]}>
+                {(user?.name?.trim()[0] ?? 'C').toUpperCase()}
+              </Text>
+            </View>
+            <View style={styles.identityCopy}>
+              <Text style={[styles.eyebrow, { color: current.gold }]}>PERSONAL INFORMATION</Text>
+              <Text accessibilityRole="header" style={[styles.name, { color: current.text }]}>
+                {user?.name ?? 'CurrencyAI user'}
+              </Text>
+              <Text style={[styles.email, { color: current.emerald }]}>{user?.email ?? ''}</Text>
+            </View>
+          </View>
+          <View style={[styles.divider, { backgroundColor: current.border }]} />
+          <Text style={[styles.sectionNote, { color: current.textMuted }]}>
+            Keep your details current for secure sign-in and account recovery.
           </Text>
-          <Text style={[styles.email, { color: current.emerald }]}>{user?.email ?? ''}</Text>
           <Text style={[styles.note, { color: current.textMuted }]}>
-            Complete your date of birth and unique Indian mobile number to sign in. Email verification protects sign-in; we do not send phone verification codes.
+            Complete your date of birth and unique Indian mobile number to sign in. Email
+            verification protects sign-in; we do not send phone verification codes.
           </Text>
           <AuthField
             label="Full name"
@@ -82,8 +110,19 @@ export default function Profile() {
             maxLength={10}
             editable={!busy}
           />
-          {!!error && <Text accessibilityRole="alert" style={[styles.error, { color: current.danger }]}>{error}</Text>}
-          {!!notice && <Text accessibilityLiveRegion="polite" style={[styles.notice, { color: current.emerald }]}>{notice}</Text>}
+          {!!error && (
+            <Text accessibilityRole="alert" style={[styles.error, { color: current.danger }]}>
+              {error}
+            </Text>
+          )}
+          {!!notice && (
+            <Text
+              accessibilityLiveRegion="polite"
+              style={[styles.notice, { color: current.emerald }]}
+            >
+              {notice}
+            </Text>
+          )}
           <DepthButton disabled={busy} onPress={() => void saveProfile()}>
             {busy ? 'Saving…' : 'Save profile details'}
           </DepthButton>
@@ -114,8 +153,22 @@ export default function Profile() {
 }
 const styles = StyleSheet.create({
   panel: { gap: spacing.md },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  avatar: {
+    width: 64,
+    height: 64,
+    borderRadius: 22,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarLetter: { fontSize: 28, fontWeight: '800' },
+  identityCopy: { flex: 1, gap: 3 },
+  eyebrow: { fontSize: 10, fontWeight: '800', letterSpacing: 1.4 },
+  divider: { height: StyleSheet.hairlineWidth, width: '100%' },
+  sectionNote: { fontSize: 14, lineHeight: 20 },
   name: { fontSize: 30, fontWeight: '900' },
-  email: { fontSize: 18 },
+  email: { fontSize: 14 },
   note: { fontSize: 17 },
   error: { fontSize: 16 },
   notice: { fontSize: 16 },

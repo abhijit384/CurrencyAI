@@ -194,6 +194,17 @@ function ScanResult() {
         removeClippedSubviews={false}
         contentContainerStyle={styles.content}
       >
+        {state.imageUri ? (
+          <View style={styles.noteCard}>
+            <Image
+              source={{ uri: state.imageUri }}
+              resizeMode="contain"
+              style={styles.noteImage}
+              accessibilityLabel="The currency note used for this analysis"
+            />
+            <Text style={styles.noteLabel}>SCANNED NOTE</Text>
+          </View>
+        ) : null}
         <ScanResultSummary
           decision={decision}
           announcement={announcement}
@@ -481,6 +492,32 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
     paddingBottom: spacing.xl,
     gap: spacing.md,
+  },
+  noteCard: {
+    width: '100%',
+    height: 170,
+    borderRadius: 24,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: 'rgba(0,0,0,0.22)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  noteImage: { width: '100%', height: '100%' },
+  noteLabel: {
+    position: 'absolute',
+    left: 12,
+    bottom: 10,
+    overflow: 'hidden',
+    color: '#F3FFF8',
+    backgroundColor: 'rgba(2,10,7,0.7)',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1.2,
   },
   actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.xs },
   secondaryButton: {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PropsWithChildren, type Ref } from 'react';
 import {
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -19,12 +20,16 @@ import { useSettings } from '@/contexts/SettingsContext';
 import { authPalette, authTheme as a } from '@/theme';
 import { passwordStrength, validPassword } from '@/auth/validation';
 import type { AuthVoice } from '@/auth/useAuthForm';
+import { GlassPanel } from '@/components/ui';
 
 export function AuthLayout({ children, back = true }: PropsWithChildren<{ back?: boolean }>) {
   const { theme } = useSettings();
   const current = authPalette(theme);
   return (
-    <LinearGradient colors={[current.background, current.backgroundEnd, current.background]} style={styles.flex}>
+    <LinearGradient
+      colors={[current.background, current.backgroundEnd, current.background]}
+      style={styles.flex}
+    >
       <SafeAreaView style={styles.flex}>
         <KeyboardAvoidingView
           style={styles.flex}
@@ -71,8 +76,11 @@ export function BrandMark() {
       accessibilityElementsHidden
       style={styles.mark}
     >
-      <View style={styles.markInner} />
-      <View style={styles.markDot} />
+      <Image
+        source={require('../../../assets/images/icon.png')}
+        resizeMode="cover"
+        style={styles.markImage}
+      />
     </View>
   );
 }
@@ -92,11 +100,20 @@ export function AuthHeader({
       <Text style={[styles.eyebrow, { color: current.gold }]}>{eyebrow}</Text>
       <Text
         accessibilityRole="header"
-        style={[styles.title, { color: current.text, fontSize: settings.largeText ? 38 : a.heading }]}
+        style={[
+          styles.title,
+          { color: current.text, fontSize: settings.largeText ? 38 : a.heading },
+        ]}
       >
         {title}
       </Text>
-      <Text style={[styles.body, { color: current.muted }, settings.largeText && { fontSize: 18, lineHeight: 28 }]}>
+      <Text
+        style={[
+          styles.body,
+          { color: current.muted },
+          settings.largeText && { fontSize: 18, lineHeight: 28 },
+        ]}
+      >
         {description}
       </Text>
     </View>
@@ -105,7 +122,19 @@ export function AuthHeader({
 export function AuthCard({ children }: PropsWithChildren) {
   const { theme } = useSettings();
   const current = authPalette(theme);
-  return <View style={[styles.card, { backgroundColor: current.surface, borderColor: current.border }]}>{children}</View>;
+  return (
+    <GlassPanel
+      style={[
+        styles.card,
+        {
+          backgroundColor: theme === 'light' ? 'rgba(255,255,255,0.82)' : 'rgba(16,28,23,0.82)',
+          borderColor: current.border,
+        },
+      ]}
+    >
+      {children}
+    </GlassPanel>
+  );
 }
 export function AuthSteps({ active, reset = false }: { active: number; reset?: boolean }) {
   const labels = reset ? ['Email', 'Verify', 'New password'] : ['Account', 'Verify', 'Ready'];
@@ -133,6 +162,7 @@ export function AuthButton({
   disabled = false,
   secondary = false,
   hint,
+  socialProvider,
 }: {
   label: string;
   onPress: () => void;
@@ -140,6 +170,7 @@ export function AuthButton({
   disabled?: boolean;
   secondary?: boolean;
   hint?: string;
+  socialProvider?: 'google' | 'microsoft';
 }) {
   const { settings, theme } = useSettings();
   const current = authPalette(theme);
@@ -165,24 +196,81 @@ export function AuthButton({
         style={({ pressed: down }) => [
           styles.button,
           secondary && styles.secondary,
-          { backgroundColor: secondary ? current.surface : current.emerald, borderColor: current.border },
+          {
+            backgroundColor: secondary ? current.surface : current.emerald,
+            borderColor: current.border,
+          },
           { minHeight: settings.extraLargeControls ? 64 : a.controlHeight },
           down && { opacity: 0.85 },
           (disabled || busy) && { opacity: 0.65 },
         ]}
       >
-        {busy && <ActivityIndicator accessible={false} color={secondary ? current.text : '#FFFFFF'} />}
-        <Text
-          style={[
-            styles.buttonText,
-            { color: secondary ? current.text : '#FFFFFF' },
-            settings.largeText && { fontSize: 19 },
-          ]}
-        >
-          {label}
-        </Text>
+        {socialProvider ? (
+          <View style={styles.socialButtonContent}>
+            <SocialProviderMark provider={socialProvider} surfaceColor={current.surface} />
+            {busy && (
+              <ActivityIndicator accessible={false} color={secondary ? current.text : '#FFFFFF'} />
+            )}
+            <Text
+              style={[
+                styles.buttonText,
+                { color: secondary ? current.text : '#FFFFFF' },
+                settings.largeText && { fontSize: 19 },
+              ]}
+            >
+              {label}
+            </Text>
+          </View>
+        ) : (
+          <>
+            {busy && (
+              <ActivityIndicator accessible={false} color={secondary ? current.text : '#FFFFFF'} />
+            )}
+            <Text
+              style={[
+                styles.buttonText,
+                { color: secondary ? current.text : '#FFFFFF' },
+                settings.largeText && { fontSize: 19 },
+              ]}
+            >
+              {label}
+            </Text>
+          </>
+        )}
       </Pressable>
     </Animated.View>
+  );
+}
+function SocialProviderMark({
+  provider,
+  surfaceColor,
+}: {
+  provider: 'google' | 'microsoft';
+  surfaceColor: string;
+}) {
+  if (provider === 'microsoft') {
+    return (
+      <View
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+        style={styles.microsoftMark}
+      >
+        <View style={[styles.microsoftTile, { backgroundColor: '#F25022' }]} />
+        <View style={[styles.microsoftTile, { backgroundColor: '#7FBA00' }]} />
+        <View style={[styles.microsoftTile, { backgroundColor: '#00A4EF' }]} />
+        <View style={[styles.microsoftTile, { backgroundColor: '#FFB900' }]} />
+      </View>
+    );
+  }
+  return (
+    <View
+      accessible={false}
+      importantForAccessibility="no-hide-descendants"
+      style={styles.googleMark}
+    >
+      <View style={[styles.googleMarkHole, { backgroundColor: surfaceColor }]} />
+      <View style={styles.googleMarkBar} />
+    </View>
   );
 }
 export function AuthLink({
@@ -238,12 +326,19 @@ export function AuthField({
   const current = authPalette(theme);
   return (
     <View style={styles.fieldGroup}>
-      <Text style={[styles.label, { color: current.muted }, settings.largeText && { fontSize: 16 }]}>{label}</Text>
+      <Text
+        style={[styles.label, { color: current.muted }, settings.largeText && { fontSize: 16 }]}
+      >
+        {label}
+      </Text>
       <View
         style={[
           styles.fieldShell,
           focused && { borderColor: current.emerald },
-          { backgroundColor: current.field, borderColor: focused ? current.emerald : current.border },
+          {
+            backgroundColor: current.field,
+            borderColor: focused ? current.emerald : current.border,
+          },
           error && { borderColor: current.danger },
           settings.highContrast && { borderWidth: 2 },
         ]}
@@ -268,7 +363,12 @@ export function AuthField({
             setFocused(false);
             props.onBlur?.(event);
           }}
-          style={[styles.input, { color: current.text }, settings.largeText && { fontSize: 18 }, props.style]}
+          style={[
+            styles.input,
+            { color: current.text },
+            settings.largeText && { fontSize: 18 },
+            props.style,
+          ]}
         />
         {password && (
           <Pressable
@@ -425,30 +525,12 @@ const styles = StyleSheet.create({
   wordmark: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   brand: { color: a.text, fontSize: 17, fontWeight: '700', letterSpacing: -0.4 },
   mark: {
-    width: 28,
-    height: 28,
-    borderRadius: 9,
-    borderWidth: 1,
-    borderColor: a.emerald,
-    alignItems: 'center',
-    justifyContent: 'center',
-    transform: [{ rotate: '-8deg' }],
+    width: 32,
+    height: 32,
+    overflow: 'hidden',
+    borderRadius: 10,
   },
-  markInner: {
-    width: 14,
-    height: 9,
-    borderWidth: 1.5,
-    borderRadius: 7,
-    borderColor: a.mint,
-    transform: [{ rotate: '8deg' }],
-  },
-  markDot: {
-    position: 'absolute',
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: a.emerald,
-  },
+  markImage: { width: '100%', height: '100%' },
   header: { gap: 10 },
   eyebrow: { color: a.gold, fontWeight: '700', letterSpacing: 2, fontSize: 11 },
   title: { color: a.text, fontWeight: '700', letterSpacing: -1.2, fontSize: a.heading },
@@ -491,6 +573,36 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     flexShrink: 1,
   },
+  socialButtonContent: {
+    width: '100%',
+    minHeight: 24,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+  },
+  googleMark: {
+    width: 23,
+    height: 23,
+    borderRadius: 12,
+    borderWidth: 3,
+    borderTopColor: '#4285F4',
+    borderRightColor: '#34A853',
+    borderBottomColor: '#FBBC05',
+    borderLeftColor: '#EA4335',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  googleMarkHole: { width: 11, height: 11, borderRadius: 6 },
+  googleMarkBar: {
+    position: 'absolute',
+    right: -3,
+    width: 10,
+    height: 3,
+    backgroundColor: '#4285F4',
+  },
+  microsoftMark: { width: 22, height: 22, flexDirection: 'row', flexWrap: 'wrap', gap: 2 },
+  microsoftTile: { width: 10, height: 10 },
   linkButton: {
     minHeight: 48,
     justifyContent: 'center',

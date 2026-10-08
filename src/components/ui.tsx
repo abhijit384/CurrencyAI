@@ -6,13 +6,16 @@ import {
   StyleSheet,
   Text,
   View,
+  type StyleProp,
   type PressableProps,
   type ViewProps,
+  type ViewStyle,
 } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
   useSharedValue,
+  withSpring,
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
@@ -23,26 +26,85 @@ import { useSettings } from '@/contexts/SettingsContext';
 export function Screen({ children, style, ...props }: PropsWithChildren<ViewProps>) {
   const { theme } = useSettings();
   return (
-    <LinearGradient colors={theme === 'light' ? ['#F5F8F4', '#EAF2EC', '#F5F8F4'] : ['#06100C', '#091712', '#050A08']} style={styles.screenGradient}>
-      <View pointerEvents="none" style={[styles.ambientGlow, theme === 'light' && { backgroundColor: '#087b5212' }]} />
+    <LinearGradient
+      colors={
+        theme === 'light' ? ['#F4F8F5', '#E8F0EB', '#F5F7F3'] : ['#060D0B', '#0B1712', '#070B0A']
+      }
+      style={styles.screenGradient}
+    >
+      <View
+        pointerEvents="none"
+        accessible={false}
+        style={[
+          styles.ambientGlow,
+          { backgroundColor: theme === 'light' ? 'rgba(18,125,83,0.08)' : 'rgba(45,211,143,0.11)' },
+        ]}
+      />
+      <View
+        pointerEvents="none"
+        accessible={false}
+        style={[
+          styles.lowerGlow,
+          {
+            backgroundColor: theme === 'light' ? 'rgba(212,175,93,0.07)' : 'rgba(212,175,93,0.06)',
+          },
+        ]}
+      />
       <SafeAreaView style={[styles.screen, style]} {...props}>
         {children}
       </SafeAreaView>
     </LinearGradient>
   );
 }
-export function GlassPanel({ children, style, ...props }: PropsWithChildren<ViewProps>) {
+export function GlassPanel({
+  children,
+  style,
+  blur = true,
+  ...props
+}: PropsWithChildren<ViewProps> & { blur?: boolean }) {
   const { theme } = useSettings();
   const current = palette(theme);
-  return (
-    <BlurView intensity={theme === 'light' ? 8 : 28} tint={theme} style={[styles.panel, { backgroundColor: current.surface, borderColor: current.border, shadowOpacity: theme === 'light' ? 0.1 : 0.35 }, style]} {...props}>
+  const content = (
+    <>
       <LinearGradient
         pointerEvents="none"
-        colors={theme === 'light' ? ['rgba(255,255,255,0.75)', 'rgba(48,217,139,0.025)'] : ['rgba(255,255,255,0.055)', 'rgba(48,217,139,0.015)']}
+        colors={
+          theme === 'light'
+            ? ['rgba(255,255,255,0.75)', 'rgba(48,217,139,0.035)', 'rgba(255,255,255,0.24)']
+            : ['rgba(255,255,255,0.075)', 'rgba(48,217,139,0.025)', 'rgba(2,10,7,0.18)']
+        }
         style={StyleSheet.absoluteFill}
       />
+      <View
+        pointerEvents="none"
+        style={[
+          styles.panelHighlight,
+          {
+            backgroundColor:
+              theme === 'light' ? 'rgba(255,255,255,0.48)' : 'rgba(255,255,255,0.08)',
+          },
+        ]}
+      />
       {children}
+    </>
+  );
+  const panelStyle = [
+    styles.panel,
+    {
+      backgroundColor: theme === 'light' ? 'rgba(255,255,255,0.76)' : 'rgba(16,32,25,0.72)',
+      borderColor: current.border,
+      shadowOpacity: theme === 'light' ? 0.09 : 0.28,
+    },
+    style,
+  ];
+  return blur ? (
+    <BlurView intensity={theme === 'light' ? 12 : 24} tint={theme} style={panelStyle} {...props}>
+      {content}
     </BlurView>
+  ) : (
+    <View style={panelStyle} {...props}>
+      {content}
+    </View>
   );
 }
 export function DepthButton({
@@ -54,26 +116,53 @@ export function DepthButton({
   const { settings } = useSettings();
   const { theme } = useSettings();
   const current = palette(theme);
+  const pressed = useSharedValue(0);
+  const motion = useAnimatedStyle(() => ({
+    transform: [{ scale: 1 - pressed.value * 0.018 }, { translateY: pressed.value * 1.5 }],
+  }));
   return (
-    <Pressable
-      accessible
-      accessibilityRole="button"
-      accessibilityLabel={typeof children === 'string' ? children : undefined}
-      accessibilityState={{ disabled: Boolean(disabled) }}
-      disabled={disabled}
-      style={(state) => [
-        styles.button,
-        { borderColor: current.border, shadowColor: current.emerald },
-        state.pressed && (settings.reducedMotion ? { opacity: 0.92 } : styles.buttonPressed),
-        disabled && styles.disabled,
-        typeof style === 'function' ? style(state) : style,
-      ]}
-      {...props}
-    >
-      <LinearGradient colors={theme === 'light' ? ['#20B87B', '#087B52'] : ['#31DF91', '#138A58']} style={styles.buttonGradient}>
-        <Text style={[styles.buttonText, { color: '#FFFFFF' }, settings.largeText && { fontSize: 20 }]}>{children}</Text>
-      </LinearGradient>
-    </Pressable>
+    <Animated.View style={motion}>
+      <Pressable
+        accessible
+        accessibilityRole="button"
+        accessibilityLabel={typeof children === 'string' ? children : undefined}
+        accessibilityState={{ disabled: Boolean(disabled) }}
+        disabled={disabled}
+        onPressIn={() => {
+          pressed.value = settings.reducedMotion
+            ? 0
+            : withSpring(1, { damping: 18, stiffness: 260 });
+        }}
+        onPressOut={() => {
+          pressed.value = settings.reducedMotion
+            ? 0
+            : withSpring(0, { damping: 16, stiffness: 220 });
+        }}
+        style={(state) => [
+          styles.button,
+          { borderColor: current.border, shadowColor: current.emerald },
+          state.pressed && { opacity: 0.96 },
+          disabled && styles.disabled,
+          typeof style === 'function' ? style(state) : style,
+        ]}
+        {...props}
+      >
+        <LinearGradient
+          colors={theme === 'light' ? ['#20B87B', '#087B52'] : ['#31DF91', '#138A58']}
+          style={styles.buttonGradient}
+        >
+          <Text
+            style={[
+              styles.buttonText,
+              { color: '#FFFFFF' },
+              settings.largeText && { fontSize: 20 },
+            ]}
+          >
+            {children}
+          </Text>
+        </LinearGradient>
+      </Pressable>
+    </Animated.View>
   );
 }
 export function TiltCard({ children }: PropsWithChildren) {
@@ -127,21 +216,40 @@ export function VoiceWave({ enabled = true }: { enabled?: boolean }) {
     </View>
   );
 }
-export function ScanFrame() {
+export function ScanFrame({
+  reducedMotion = false,
+  style,
+}: {
+  reducedMotion?: boolean;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const sweep = useSharedValue(0);
+  useEffect(() => {
+    sweep.value = reducedMotion
+      ? 0
+      : withRepeat(withTiming(1, { duration: 1900, easing: Easing.inOut(Easing.ease) }), -1, true);
+  }, [reducedMotion, sweep]);
+  const beamStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: (sweep.value - 0.5) * 1 }],
+    top: `${10 + sweep.value * 78}%`,
+    opacity: reducedMotion ? 0.45 : 0.7,
+  }));
   return (
     <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={styles.scanFrame}
+      style={[styles.scanFrame, style]}
     >
       <View style={[styles.corner, styles.topLeft]} />
       <View style={[styles.corner, styles.topRight]} />
       <View style={[styles.corner, styles.bottomLeft]} />
       <View style={[styles.corner, styles.bottomRight]} />
-      <LinearGradient
-        colors={['transparent', 'rgba(65,231,156,0.55)', 'transparent']}
-        style={styles.scanLine}
-      />
+      <Animated.View style={[styles.scanLine, beamStyle]}>
+        <LinearGradient
+          colors={['transparent', 'rgba(65,231,156,0.95)', 'transparent']}
+          style={StyleSheet.absoluteFill}
+        />
+      </Animated.View>
     </View>
   );
 }
@@ -190,26 +298,41 @@ const styles = StyleSheet.create({
   screenGradient: { flex: 1 },
   ambientGlow: {
     position: 'absolute',
-    width: 280,
-    height: 280,
-    borderRadius: 140,
-    top: -150,
-    right: -100,
-    backgroundColor: 'rgba(40,179,116,0.12)',
+    width: 360,
+    height: 360,
+    borderRadius: 180,
+    top: -220,
+    right: -140,
+    transform: [{ scaleX: 1.1 }],
+  },
+  lowerGlow: {
+    position: 'absolute',
+    width: 260,
+    height: 260,
+    borderRadius: 130,
+    bottom: -190,
+    left: -120,
   },
   screen: { flex: 1, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
   panel: {
     borderRadius: radii.lg,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: 'rgba(13,29,22,0.82)',
+    backgroundColor: 'rgba(13,29,22,0.72)',
     overflow: 'hidden',
     padding: spacing.lg,
     shadowColor: '#000',
-    shadowOpacity: 0.35,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 14 },
-    elevation: 10,
+    shadowOpacity: 0.28,
+    shadowRadius: 28,
+    shadowOffset: { width: 0, height: 16 },
+    elevation: 8,
+  },
+  panelHighlight: {
+    position: 'absolute',
+    top: 0,
+    left: spacing.lg,
+    right: spacing.lg,
+    height: 1,
   },
   button: {
     minHeight: 68,

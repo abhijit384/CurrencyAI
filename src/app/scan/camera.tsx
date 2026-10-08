@@ -18,11 +18,11 @@ import { voiceGuidance } from '@/accessibility/VoiceAssistantService';
 import { HandsFreeCountdown } from '@/accessibility/HandsFreeCountdown';
 import { haptics } from '@/accessibility/haptics';
 import { cameraVoiceCopy, type CameraVoiceState } from '@/accessibility/CameraVoiceStateMachine';
-import { DepthButton, Screen } from '@/components/ui';
+import { DepthButton, GlassPanel, ScanFrame, Screen } from '@/components/ui';
 import { banknoteGuide, type Size } from '@/camera/GuideGeometry';
 import { useScan } from '@/contexts/ScanContext';
 import { useSettings } from '@/contexts/SettingsContext';
-import { colors, spacing } from '@/theme';
+import { colors, palette, spacing } from '@/theme';
 import { RECOGNITION_MODE } from '@/config/environment';
 import { preloadCurrencyModel } from '@/ml/TFLiteCurrencyRecognitionModel';
 import type { ScanTransaction } from '@/scan/ScanLifecycle';
@@ -41,7 +41,8 @@ export default function CameraScreen() {
   const [torch, setTorch] = useState(false);
   const [busy, setBusy] = useState(false);
   const { state, beginScan, resetScan } = useScan();
-  const { settings, t } = useSettings();
+  const { settings, t, theme } = useSettings();
+  const current = palette(theme);
   const voice = useScreenVoice(
     'camera',
     state.imageUri
@@ -288,20 +289,9 @@ export default function CameraScreen() {
           />
         ) : null}
         {guide ? (
-          <View
-            pointerEvents="none"
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-            style={{
-              position: 'absolute',
-              left: guide.x,
-              top: guide.y,
-              width: guide.width,
-              height: guide.height,
-              borderWidth: 4,
-              borderColor: '#fff',
-              borderRadius: 12,
-            }}
+          <ScanFrame
+            reducedMotion={settings.reducedMotion}
+            style={{ left: guide.x, top: guide.y, width: guide.width, height: guide.height }}
           />
         ) : null}
         <View style={styles.guidance}>
@@ -319,79 +309,120 @@ export default function CameraScreen() {
         contentContainerStyle={styles.controlsContent}
         showsVerticalScrollIndicator
       >
-        <Pressable
-          accessibilityRole="switch"
-          accessibilityLabel={t('toggleFlash')}
-          accessibilityState={{ checked: torch }}
-          onPress={() => setTorch((v) => !v)}
-          style={styles.control}
+        <GlassPanel
+          style={[
+            styles.controlPanel,
+            {
+              backgroundColor: theme === 'light' ? 'rgba(255,255,255,0.84)' : 'rgba(13,26,20,0.82)',
+            },
+          ]}
         >
-          <Text style={styles.controlText}>{torch ? t('flashOn') : t('flashOff')}</Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={
-            settings.autoCapture ? 'Start hands-free capture' : 'Capture currency note'
-          }
-          accessibilityHint={
-            settings.autoCapture
-              ? 'Waits five seconds, then captures and analyzes the note automatically'
-              : t('manualCaptureHint')
-          }
-          accessibilityState={{ disabled: busy || !cameraReady || countdown !== null, busy }}
-          disabled={busy || !cameraReady || countdown !== null}
-          onPress={() => (settings.autoCapture ? startCountdown() : void capture())}
-          style={styles.control}
-        >
-          <Text style={styles.controlText}>
-            {settings.autoCapture ? 'Start capture countdown' : 'Capture currency note'}
+          <Text style={[styles.controlsHeading, { color: current.text }]}>
+            Position one note inside the guide
           </Text>
-        </Pressable>
-        {settings.autoCapture ? (
-          <DepthButton
-            disabled={busy || !cameraReady}
-            accessibilityLabel="Capture currency note"
-            accessibilityHint={t('manualCaptureHint')}
-            onPress={() => void capture()}
-          >
-            Capture currency note
-          </DepthButton>
-        ) : (
-          <DepthButton
-            disabled={busy || !cameraReady || countdown !== null}
-            accessibilityHint="Waits five seconds, then captures and analyzes the note automatically"
-            onPress={startCountdown}
-          >
-            Start hands-free capture
-          </DepthButton>
-        )}
-        {countdown !== null ? (
-          <DepthButton
-            onPress={() => {
-              countdownController.cancel();
-              setCountdown(null);
-              setGuidanceState('SEARCHING_FOR_NOTE');
-              voice.speak(
-                'COUNTDOWN_CANCELLED',
-                'Countdown cancelled. Hold one note in front of the camera. Start hands-free capture when you are ready.',
-                'CAMERA_GUIDANCE',
-                'GUIDANCE',
-                true,
-              );
-            }}
-          >
-            Cancel countdown
-          </DepthButton>
-        ) : null}
-        <RepeatInstruction voice={voice} />
-        <ScanUploadButtons />
+          <View style={styles.toolbar}>
+            <Pressable
+              accessibilityRole="switch"
+              accessibilityLabel={t('toggleFlash')}
+              accessibilityState={{ checked: torch }}
+              onPress={() => setTorch((v) => !v)}
+              style={[
+                styles.control,
+                {
+                  borderColor: current.border,
+                  backgroundColor: torch
+                    ? 'rgba(48,217,139,0.18)'
+                    : theme === 'light'
+                      ? 'rgba(15,40,28,0.04)'
+                      : 'rgba(255,255,255,0.06)',
+                },
+              ]}
+            >
+              <Text style={[styles.controlText, { color: current.text }]}>
+                {torch ? t('flashOn') : t('flashOff')}
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                settings.autoCapture ? 'Start hands-free capture' : 'Capture currency note'
+              }
+              accessibilityHint={
+                settings.autoCapture
+                  ? 'Waits five seconds, then captures and analyzes the note automatically'
+                  : t('manualCaptureHint')
+              }
+              accessibilityState={{ disabled: busy || !cameraReady || countdown !== null, busy }}
+              disabled={busy || !cameraReady || countdown !== null}
+              onPress={() => (settings.autoCapture ? startCountdown() : void capture())}
+              style={[
+                styles.shutterControl,
+                { borderColor: current.border },
+                (busy || !cameraReady) && { opacity: 0.55 },
+              ]}
+            >
+              <View style={styles.capture}>
+                <View style={[styles.captureInner, { backgroundColor: current.emerald }]} />
+              </View>
+              <Text style={[styles.shutterLabel, { color: current.text }]}>
+                {settings.autoCapture ? 'Timer' : 'Capture'}
+              </Text>
+            </Pressable>
+          </View>
+          {settings.autoCapture ? (
+            <DepthButton
+              disabled={busy || !cameraReady}
+              accessibilityLabel="Capture currency note"
+              accessibilityHint={t('manualCaptureHint')}
+              onPress={() => void capture()}
+            >
+              Capture currency note
+            </DepthButton>
+          ) : (
+            <DepthButton
+              disabled={busy || !cameraReady || countdown !== null}
+              accessibilityHint="Waits five seconds, then captures and analyzes the note automatically"
+              onPress={startCountdown}
+            >
+              Start hands-free capture
+            </DepthButton>
+          )}
+          {countdown !== null ? (
+            <DepthButton
+              onPress={() => {
+                countdownController.cancel();
+                setCountdown(null);
+                setGuidanceState('SEARCHING_FOR_NOTE');
+                voice.speak(
+                  'COUNTDOWN_CANCELLED',
+                  'Countdown cancelled. Hold one note in front of the camera. Start hands-free capture when you are ready.',
+                  'CAMERA_GUIDANCE',
+                  'GUIDANCE',
+                  true,
+                );
+              }}
+            >
+              Cancel countdown
+            </DepthButton>
+          ) : null}
+          <RepeatInstruction voice={voice} />
+          <ScanUploadButtons />
+        </GlassPanel>
       </ScrollView>
     </View>
   );
 }
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#000' },
-  cameraStage: { flex: 1, minHeight: 240, backgroundColor: '#000', overflow: 'hidden' },
+  container: { flex: 1, backgroundColor: '#050A08', paddingHorizontal: 12, paddingTop: 8 },
+  cameraStage: {
+    flex: 1,
+    minHeight: 240,
+    backgroundColor: '#000',
+    overflow: 'hidden',
+    borderRadius: 28,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
+  },
   center: { justifyContent: 'center', gap: spacing.lg },
   message: { color: colors.text, fontSize: 20, textAlign: 'center' },
   preview: { flex: 1, borderRadius: 20, backgroundColor: '#000' },
@@ -411,34 +442,45 @@ const styles = StyleSheet.create({
     flexGrow: 0,
     flexShrink: 1,
     maxHeight: '42%',
-    backgroundColor: '#07110D',
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.16)',
+    backgroundColor: 'transparent',
+    marginTop: 10,
+    borderRadius: 26,
   },
   controlsContent: {
-    gap: 8,
-    paddingHorizontal: 18,
-    paddingTop: 10,
-    paddingBottom: 16,
+    paddingBottom: 12,
   },
+  controlPanel: { width: '100%', gap: 10, padding: 14, borderRadius: 24 },
+  controlsHeading: { fontSize: 13, fontWeight: '700', letterSpacing: 0.2, marginBottom: 2 },
+  toolbar: { flexDirection: 'row', gap: 10, alignItems: 'center' },
   control: {
-    minWidth: 88,
+    flex: 1,
     minHeight: 52,
-    backgroundColor: 'rgba(0,0,0,0.75)',
+    borderWidth: 1,
     borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 8,
   },
-  controlText: { color: '#fff', fontWeight: '700' },
+  controlText: { color: '#fff', fontWeight: '700', textAlign: 'center' },
+  shutterControl: {
+    width: 94,
+    minHeight: 94,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    borderWidth: 1,
+    borderRadius: 22,
+    backgroundColor: 'rgba(255,255,255,0.04)',
+  },
+  shutterLabel: { fontSize: 12, fontWeight: '700' },
   capture: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
-    borderWidth: 5,
-    borderColor: '#fff',
+    width: 62,
+    height: 62,
+    borderRadius: 31,
+    borderWidth: 3,
+    borderColor: 'rgba(255,255,255,0.88)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  captureInner: { width: 66, height: 66, borderRadius: 33, backgroundColor: colors.emerald },
+  captureInner: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.emerald },
 });

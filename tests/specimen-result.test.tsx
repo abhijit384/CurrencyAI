@@ -6,6 +6,12 @@ vi.mock('react-native', () => ({
   Text: ({ children }: { children?: ReactNode }) => createElement('span', {}, children),
   View: ({ children }: { children?: ReactNode }) => createElement('div', {}, children),
 }));
+vi.mock('react-native-reanimated', () => ({
+  default: { View: 'div' },
+  useAnimatedStyle: (style: () => unknown) => style(),
+  useSharedValue: (value: unknown) => ({ value }),
+  withTiming: (value: unknown) => value,
+}));
 vi.mock('@/components/ui', () => ({
   ResultRevealCard: ({ children }: { children?: ReactNode }) =>
     createElement('article', {}, children),

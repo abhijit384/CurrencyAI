@@ -1,6 +1,7 @@
 import { isSpecimenDecision } from '@/security/SpecimenDecision';
 import { useEffect, type Ref } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { ResultRevealCard, StatusPill } from '@/components/ui';
 import { resultReasons } from '@/components/resultCopy';
 import { palette, spacing } from '@/theme';
@@ -21,7 +22,7 @@ export function ScanResultSummary({
   resultRef?: Ref<Text>;
   largeText?: boolean;
 }) {
-  const { theme } = useSettings();
+  const { theme, settings } = useSettings();
   const current = palette(theme);
   const success = isRecognitionSuccess(decision);
   const security = decision.visualSecurity;
@@ -44,9 +45,21 @@ export function ScanResultSummary({
             ? 'CHECKING NOTE'
             : 'UNABLE TO VERIFY';
   const reasons = success || specimen ? resultReasons(security) : [];
-  const tone = [real ? styles.real : fake || invalid || specimen ? styles.fake : styles.unable,
+  const tone = [
+    real ? styles.real : fake || invalid || specimen ? styles.fake : styles.unable,
     theme === 'light' && real ? { backgroundColor: '#E1F4E7', borderColor: '#83B99A' } : null,
-    theme === 'light' && (fake || invalid || specimen) ? { backgroundColor: '#FCEAEA', borderColor: '#D79A9A' } : null];
+    theme === 'light' && (fake || invalid || specimen)
+      ? { backgroundColor: '#FCEAEA', borderColor: '#D79A9A' }
+      : null,
+  ];
+  const reveal = useSharedValue(settings.reducedMotion ? 1 : 0);
+  useEffect(() => {
+    reveal.value = settings.reducedMotion ? 1 : withTiming(1, { duration: 320 });
+  }, [reveal, settings.reducedMotion, decision.scanId]);
+  const revealStyle = useAnimatedStyle(() => ({
+    opacity: reveal.value,
+    transform: [{ translateY: (1 - reveal.value) * 12 }, { scale: 0.985 + reveal.value * 0.015 }],
+  }));
 
   useEffect(() => {
     if (!__DEV__) return;
@@ -74,115 +87,136 @@ export function ScanResultSummary({
   }, [decision, security, success, specimen]);
 
   return (
-    <ResultRevealCard>
-      {decision.isDemo ? <StatusPill>Demo prediction</StatusPill> : null}
-      {success ? (
-        <View style={styles.denomination}>
-          <Text
-            ref={resultRef}
-            accessible
-            accessibilityRole="header"
-            accessibilityLabel={announcement}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.5}
-            style={[styles.amount, { color: current.gold }]}
-          >
-            ₹{decision.finalDenomination}
-          </Text>
-          <Text style={[styles.label, { color: current.textMuted }]}>Denomination</Text>
-          <Text style={[styles.words, { color: current.text }]}>{decision.finalDenomination} Rupees</Text>
-        </View>
-      ) : null}
-
-      <View
-        accessible={success}
-        accessibilityLabel={success ? status : undefined}
-        accessibilityRole={success ? 'header' : undefined}
-        style={[styles.status, tone]}
-      >
-        <Text
-          accessible={false}
-          style={[
-            styles.statusIcon,
-            real
-              ? { color: current.emerald }
-              : fake || invalid || specimen
-                ? { color: current.danger }
-                : { color: current.warning },
-          ]}
-        >
-          {real ? '✓' : fake || invalid || specimen ? '✗' : '?'}
-        </Text>
-        <Text
-          ref={!success ? resultRef : undefined}
-          accessible={!success}
-          accessibilityRole={!success ? 'header' : undefined}
-          accessibilityLabel={!success ? announcement : undefined}
-          style={[
-            styles.statusText,
-            real
-              ? { color: current.emerald }
-              : fake || invalid || specimen
-                ? { color: current.danger }
-                : { color: current.warning },
-          ]}
-        >
-          {status}
-        </Text>
-      </View>
-
-      {specimen ? (
-        <Text style={[styles.body, { color: current.textMuted }, largeText && styles.largeBody]}>
-          Not Valid Currency. This is not valid circulating currency.
-        </Text>
-      ) : null}
-      {invalid ? (
-        <Text style={[styles.body, { color: current.textMuted }, largeText && styles.largeBody]}>
-          No supported currency note was detected.
-        </Text>
-      ) : (
-        <View style={styles.why}>
-          <Text style={[styles.whyTitle, { color: current.text }]}>{real ? 'Why Real' : fake ? 'Why Fake' : 'Why'}</Text>
-          {(success || specimen) && (real || fake || specimen) ? (
-            reasons.length ? (
-              reasons.map((reason) => (
-                <View key={reason} style={styles.reason}>
-                  <Text
-                    accessible={false}
-                    style={[styles.reasonIcon, { color: real ? current.emerald : current.danger }]}
-                  >
-                    {real ? '✓' : '✗'}
-                  </Text>
-                  <Text style={[styles.reasonText, { color: current.text }, largeText && styles.largeBody]}>{reason}</Text>
-                </View>
-              ))
-            ) : (
-              <Text style={[styles.body, { color: current.textMuted }]}>
-                No supporting observations were provided for this scan.
-              </Text>
-            )
-          ) : (
-            <Text style={[styles.body, { color: current.textMuted }, largeText && styles.largeBody]}>
-              {success
-                ? processing
-                  ? 'Analyzing visible security features…'
-                  : (reasons[0] ??
-                    'The denomination was recognized, but visual analysis could not be completed.')
-                : failureMessage}
+    <Animated.View style={[{ width: '100%' }, revealStyle]}>
+      <ResultRevealCard>
+        {decision.isDemo ? <StatusPill>Demo prediction</StatusPill> : null}
+        {success ? (
+          <View style={styles.denomination}>
+            <Text
+              ref={resultRef}
+              accessible
+              accessibilityRole="header"
+              accessibilityLabel={announcement}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.5}
+              style={[styles.amount, { color: current.gold }]}
+            >
+              ₹{decision.finalDenomination}
             </Text>
-          )}
+            <Text style={[styles.label, { color: current.textMuted }]}>Denomination</Text>
+            <Text style={[styles.words, { color: current.text }]}>
+              {decision.finalDenomination} Rupees
+            </Text>
+          </View>
+        ) : null}
+
+        <View
+          accessible={success}
+          accessibilityLabel={success ? status : undefined}
+          accessibilityRole={success ? 'header' : undefined}
+          style={[styles.status, tone]}
+        >
+          <Text
+            accessible={false}
+            style={[
+              styles.statusIcon,
+              real
+                ? { color: current.emerald }
+                : fake || invalid || specimen
+                  ? { color: current.danger }
+                  : { color: current.warning },
+            ]}
+          >
+            {real ? '✓' : fake || invalid || specimen ? '✗' : '?'}
+          </Text>
+          <Text
+            ref={!success ? resultRef : undefined}
+            accessible={!success}
+            accessibilityRole={!success ? 'header' : undefined}
+            accessibilityLabel={!success ? announcement : undefined}
+            style={[
+              styles.statusText,
+              real
+                ? { color: current.emerald }
+                : fake || invalid || specimen
+                  ? { color: current.danger }
+                  : { color: current.warning },
+            ]}
+          >
+            {status}
+          </Text>
         </View>
-      )}
-      {decision.status === 'INVALID_CURRENCY_NOTE' ? (
-        <Text style={[styles.supported, { color: current.textMuted }]}>₹2000 is not supported by CurrencyAI.</Text>
-      ) : null}
-      {success && !processing ? (
-        <Text style={[styles.disclaimer, { color: current.textMuted }]}>
-          Automated visual assessment — not a guarantee of authenticity.
-        </Text>
-      ) : null}
-    </ResultRevealCard>
+
+        {specimen ? (
+          <Text style={[styles.body, { color: current.textMuted }, largeText && styles.largeBody]}>
+            Not Valid Currency. This is not valid circulating currency.
+          </Text>
+        ) : null}
+        {invalid ? (
+          <Text style={[styles.body, { color: current.textMuted }, largeText && styles.largeBody]}>
+            No supported currency note was detected.
+          </Text>
+        ) : (
+          <View style={styles.why}>
+            <Text style={[styles.whyTitle, { color: current.text }]}>
+              {real ? 'Why Real' : fake ? 'Why Fake' : 'Why'}
+            </Text>
+            {(success || specimen) && (real || fake || specimen) ? (
+              reasons.length ? (
+                reasons.map((reason) => (
+                  <View key={reason} style={styles.reason}>
+                    <Text
+                      accessible={false}
+                      style={[
+                        styles.reasonIcon,
+                        { color: real ? current.emerald : current.danger },
+                      ]}
+                    >
+                      {real ? '✓' : '✗'}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.reasonText,
+                        { color: current.text },
+                        largeText && styles.largeBody,
+                      ]}
+                    >
+                      {reason}
+                    </Text>
+                  </View>
+                ))
+              ) : (
+                <Text style={[styles.body, { color: current.textMuted }]}>
+                  No supporting observations were provided for this scan.
+                </Text>
+              )
+            ) : (
+              <Text
+                style={[styles.body, { color: current.textMuted }, largeText && styles.largeBody]}
+              >
+                {success
+                  ? processing
+                    ? 'Analyzing visible security features…'
+                    : (reasons[0] ??
+                      'The denomination was recognized, but visual analysis could not be completed.')
+                  : failureMessage}
+              </Text>
+            )}
+          </View>
+        )}
+        {decision.status === 'INVALID_CURRENCY_NOTE' ? (
+          <Text style={[styles.supported, { color: current.textMuted }]}>
+            ₹2000 is not supported by CurrencyAI.
+          </Text>
+        ) : null}
+        {success && !processing ? (
+          <Text style={[styles.disclaimer, { color: current.textMuted }]}>
+            Automated visual assessment — not a guarantee of authenticity.
+          </Text>
+        ) : null}
+      </ResultRevealCard>
+    </Animated.View>
   );
 }
 

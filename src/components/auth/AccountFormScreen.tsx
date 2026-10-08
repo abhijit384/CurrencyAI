@@ -56,21 +56,37 @@ export default function AccountFormScreen({ mode }: { mode: 'signup' | 'login' }
         let challenge;
         try {
           challenge = isSignup
-            ? await auth.signup(name, email, password, normalizeIndianPhone(phoneNumber), dateOfBirth, signal)
+            ? await auth.signup(
+                name,
+                email,
+                password,
+                normalizeIndianPhone(phoneNumber),
+                dateOfBirth,
+                signal,
+              )
             : await auth.login(
                 email,
                 password,
-                profileRequired.includes('phoneNumber') ? normalizeIndianPhone(phoneNumber) : undefined,
+                profileRequired.includes('phoneNumber')
+                  ? normalizeIndianPhone(phoneNumber)
+                  : undefined,
                 profileRequired.includes('dateOfBirth') ? dateOfBirth : undefined,
                 signal,
               );
         } catch (error) {
-          if (!isSignup && error instanceof ApiError && error.serverCode === 'PROFILE_DETAILS_REQUIRED') {
+          if (
+            !isSignup &&
+            error instanceof ApiError &&
+            error.serverCode === 'PROFILE_DETAILS_REQUIRED'
+          ) {
             const details = error.details as { details?: { missingFields?: unknown } } | undefined;
             const missing = details?.details?.missingFields;
             setProfileRequired(
               Array.isArray(missing)
-                ? missing.filter((field): field is 'phoneNumber' | 'dateOfBirth' => field === 'phoneNumber' || field === 'dateOfBirth')
+                ? missing.filter(
+                    (field): field is 'phoneNumber' | 'dateOfBirth' =>
+                      field === 'phoneNumber' || field === 'dateOfBirth',
+                  )
                 : ['phoneNumber', 'dateOfBirth'],
             );
             return;
@@ -94,7 +110,9 @@ export default function AccountFormScreen({ mode }: { mode: 'signup' | 'login' }
     setOauthBusy(provider);
     setOauthError('');
     try {
-      const base = String(Constants.expoConfig?.extra?.apiBaseUrl ?? 'https://currencyai-5lac.onrender.com').replace(/\/$/, '');
+      const base = String(
+        Constants.expoConfig?.extra?.apiBaseUrl ?? 'https://currencyai-5lac.onrender.com',
+      ).replace(/\/$/, '');
       const start = `${base}/auth/oauth/${provider}/start?client=mobile`;
       await WebBrowser.openAuthSessionAsync(start, 'currencyai://auth/callback');
       // Expo Router receives the currencyai://auth/callback redirect and exchanges its one-time code.
@@ -122,16 +140,30 @@ export default function AccountFormScreen({ mode }: { mode: 'signup' | 'login' }
           {(['google', 'microsoft'] as const).map((provider) => (
             <AuthButton
               key={provider}
-              label={oauthBusy === provider ? `Opening ${provider === 'google' ? 'Google' : 'Microsoft'}…` : `Continue with ${provider === 'google' ? 'Google' : 'Microsoft'}`}
+              label={
+                oauthBusy === provider
+                  ? `Opening ${provider === 'google' ? 'Google' : 'Microsoft'}…`
+                  : `Continue with ${provider === 'google' ? 'Google' : 'Microsoft'}`
+              }
               secondary
+              socialProvider={provider}
               busy={oauthBusy === provider}
               disabled={form.busy || oauthBusy !== null}
               onPress={() => void launchOAuth(provider)}
               hint={`Opens ${provider === 'google' ? 'Google' : 'Microsoft'} sign-in, then returns securely to CurrencyAI.`}
             />
           ))}
-          <Text accessibilityRole="text" style={{ color: currentTheme.muted, textAlign: 'center', paddingVertical: 4 }}>Or continue with email</Text>
-          {!!oauthError && <Text accessibilityRole="alert" style={{ color: currentTheme.danger }}>{oauthError}</Text>}
+          <Text
+            accessibilityRole="text"
+            style={{ color: currentTheme.muted, textAlign: 'center', paddingVertical: 4 }}
+          >
+            Or continue with email
+          </Text>
+          {!!oauthError && (
+            <Text accessibilityRole="alert" style={{ color: currentTheme.danger }}>
+              {oauthError}
+            </Text>
+          )}
         </View>
         {isSignup && (
           <AuthField
@@ -157,53 +189,71 @@ export default function AccountFormScreen({ mode }: { mode: 'signup' | 'login' }
             editable={!form.busy}
           />
         )}
-      {(isSignup || profileRequired.length > 0) && <>
-      {!isSignup && <AuthNotice text="Add the missing profile detail(s) once to complete your existing account. No phone verification code will be sent." />}
-      {(isSignup || profileRequired.includes('phoneNumber')) && <>
-      <AuthField
-        label="Indian mobile number"
-        placeholder="+91 9876543210"
-        value={phoneNumber}
-        inputRef={(node) => form.register('phoneNumber', node)}
-        error={errorFor('phoneNumber')}
-        onChangeText={(value) => {
-          setPhoneNumber(value);
-          form.clearField('phoneNumber');
-        }}
-        onBlur={() => blur('phoneNumber')}
-        onFocus={() => form.instruct('phoneNumber', 'Enter your Indian mobile number. We will not send a phone verification code.')}
-        keyboardType="phone-pad"
-        autoComplete="tel"
-        textContentType="telephoneNumber"
-        maxLength={16}
-        returnKeyType="next"
-        submitBehavior="submit"
-        onSubmitEditing={() => form.focus('dateOfBirth')}
-        editable={!form.busy}
-      />
-      </>}
-      {(isSignup || profileRequired.includes('dateOfBirth')) && <>
-      <AuthField
-        label="Date of birth"
-        placeholder="YYYY-MM-DD"
-        value={dateOfBirth}
-        inputRef={(node) => form.register('dateOfBirth', node)}
-        error={errorFor('dateOfBirth')}
-        onChangeText={(value) => {
-          setDateOfBirth(value);
-          form.clearField('dateOfBirth');
-        }}
-        onBlur={() => blur('dateOfBirth')}
-        onFocus={() => form.instruct('dateOfBirth', 'Enter your date of birth using year, month, and day.')}
-        keyboardType="numbers-and-punctuation"
-        maxLength={10}
-        returnKeyType="next"
-        submitBehavior="submit"
-        onSubmitEditing={() => form.focus(isSignup ? 'email' : 'password')}
-        editable={!form.busy}
-      />
-      </>}
-      </>}
+        {(isSignup || profileRequired.length > 0) && (
+          <>
+            {!isSignup && (
+              <AuthNotice text="Add the missing profile detail(s) once to complete your existing account. No phone verification code will be sent." />
+            )}
+            {(isSignup || profileRequired.includes('phoneNumber')) && (
+              <>
+                <AuthField
+                  label="Indian mobile number"
+                  placeholder="+91 9876543210"
+                  value={phoneNumber}
+                  inputRef={(node) => form.register('phoneNumber', node)}
+                  error={errorFor('phoneNumber')}
+                  onChangeText={(value) => {
+                    setPhoneNumber(value);
+                    form.clearField('phoneNumber');
+                  }}
+                  onBlur={() => blur('phoneNumber')}
+                  onFocus={() =>
+                    form.instruct(
+                      'phoneNumber',
+                      'Enter your Indian mobile number. We will not send a phone verification code.',
+                    )
+                  }
+                  keyboardType="phone-pad"
+                  autoComplete="tel"
+                  textContentType="telephoneNumber"
+                  maxLength={16}
+                  returnKeyType="next"
+                  submitBehavior="submit"
+                  onSubmitEditing={() => form.focus('dateOfBirth')}
+                  editable={!form.busy}
+                />
+              </>
+            )}
+            {(isSignup || profileRequired.includes('dateOfBirth')) && (
+              <>
+                <AuthField
+                  label="Date of birth"
+                  placeholder="YYYY-MM-DD"
+                  value={dateOfBirth}
+                  inputRef={(node) => form.register('dateOfBirth', node)}
+                  error={errorFor('dateOfBirth')}
+                  onChangeText={(value) => {
+                    setDateOfBirth(value);
+                    form.clearField('dateOfBirth');
+                  }}
+                  onBlur={() => blur('dateOfBirth')}
+                  onFocus={() =>
+                    form.instruct(
+                      'dateOfBirth',
+                      'Enter your date of birth using year, month, and day.',
+                    )
+                  }
+                  keyboardType="numbers-and-punctuation"
+                  maxLength={10}
+                  returnKeyType="next"
+                  submitBehavior="submit"
+                  onSubmitEditing={() => form.focus(isSignup ? 'email' : 'password')}
+                  editable={!form.busy}
+                />
+              </>
+            )}
+          </>
+        )}
         <AuthField
           label={t('email')}
           placeholder="you@example.com"
@@ -308,7 +358,9 @@ export default function AccountFormScreen({ mode }: { mode: 'signup' | 'login' }
           onPress={submit}
           hint="Validates your details, then sends a six digit email verification code. No phone verification code is sent."
         />
-        <Text style={{ color: currentTheme.muted, textAlign: 'center', fontSize: 12, lineHeight: 19 }}>
+        <Text
+          style={{ color: currentTheme.muted, textAlign: 'center', fontSize: 12, lineHeight: 19 }}
+        >
           Your email is verified before you enter the app.
         </Text>
       </AuthCard>
