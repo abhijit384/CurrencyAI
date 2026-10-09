@@ -91,6 +91,17 @@ export function createGeminiRequestRecorder(trace: EvidenceTrace) {
     const retryAttempt = retryOverride ?? attempts.get(endpoint) ?? 0;
     attempts.set(endpoint, retryAttempt + 1);
     const operation = trace.operation ?? 'denomination';
+    if (operation === 'support') {
+      console.info('[CurrencyAI AI Provider] request', {
+        scanId: trace.scanId ?? null,
+        provider: trace.provider ?? null,
+        model: trace.model ?? null,
+        operation,
+        endpoint,
+        retryAttempt,
+      });
+      return;
+    }
     usage.summary[operation === 'denomination' ? 'denominationRequests' : 'securityRequests']++;
     usage.summary.totalGeminiRequests++;
     if (retryAttempt > 0) usage.summary.retries++;
@@ -116,7 +127,7 @@ export interface AiProviderAttempt {
   provider: 'gemini' | 'groq' | 'openrouter';
   model: string;
   providerPosition: number;
-  operation: 'denomination' | 'security';
+  operation: 'denomination' | 'security' | 'support';
   httpStatus: number | null;
   latencyMs: number;
   retryCount: number;

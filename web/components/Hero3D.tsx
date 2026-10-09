@@ -1,15 +1,18 @@
 'use client';
+import Image from 'next/image';
 import { useRef } from 'react';
 import { Icon } from './Icon';
 export function NoteCard({ value, className = '' }: { value: number; className?: string }) {
   return (
     <div className={'note-art note-' + value + ' ' + className}>
-      <span className="note-mini">CURRENCYAI · DEMO</span>
-      <strong>₹{value}</strong>
-      <div className="note-lines" />
-      <span className="note-bottom">
-        DENOMINATION STUDY <span>INR</span>
-      </span>
+      <Image
+        className="note-art-image"
+        src={'/currency-notes/' + value + '.jpg'}
+        alt={`Photograph of an Indian ₹${value} banknote`}
+        fill
+        sizes="(max-width: 700px) 42vw, 210px"
+        priority={value === 500}
+      />
     </div>
   );
 }

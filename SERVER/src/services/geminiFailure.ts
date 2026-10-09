@@ -22,7 +22,7 @@ export type AiFailureCategory =
 export interface EvidenceTrace {
   scanId?: string;
   requestId?: string;
-  operation?: 'denomination' | 'security';
+  operation?: 'denomination' | 'security' | 'support';
   provider?: 'openrouter' | 'gemini' | 'groq';
   providerPosition?: number;
   model?: string;

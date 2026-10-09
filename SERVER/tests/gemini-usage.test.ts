@@ -7,6 +7,7 @@ import { env } from '../src/config/env.js';
 import { requestStructuredEvidence } from '../src/services/geminiStructuredEvidence.js';
 import {
   completeGeminiUsage,
+  createGeminiRequestRecorder,
   runGeminiUsageScope,
   trackGeminiOperation,
 } from '../src/services/geminiUsage.js';
@@ -99,6 +100,33 @@ afterEach(() => {
 });
 
 describe('actual Gemini fetch accounting and scan completion', () => {
+  it('logs support provider requests without counting them as scan Gemini usage', () => {
+    const scanId = randomUUID();
+    runGeminiUsageScope('support-user', scanId, () => {
+      createGeminiRequestRecorder({
+        scanId,
+        operation: 'support',
+        provider: 'gemini',
+        model: 'gemini-3.6-flash',
+      })('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent');
+    });
+
+    expect(console.info).toHaveBeenCalledWith('[CurrencyAI AI Provider] request', {
+      scanId,
+      provider: 'gemini',
+      model: 'gemini-3.6-flash',
+      operation: 'support',
+      endpoint: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent',
+      retryAttempt: 0,
+    });
+    expect(usageLogs(scanId)).toEqual([]);
+    expect(completeGeminiUsage('support-user', scanId)).toMatchObject({
+      denominationRequests: 0,
+      securityRequests: 0,
+      totalGeminiRequests: 0,
+    });
+  });
+
   it.each(['VISUALLY_CONSISTENT', 'SUSPICIOUS'])(
     'counts security = 1 even with a cold cache, preserving %s',
     async (assessment) => {

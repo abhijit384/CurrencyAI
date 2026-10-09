@@ -3,8 +3,24 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { authRateLimit } from '../middleware/authRateLimit.js';
 import { emailService } from '../services/emailService.js';
+import { answerCustomerCare } from '../services/supportAssistantService.js';
 
 export const supportRoutes = Router();
+supportRoutes.post('/assistant/chat', authRateLimit(12, 10 * 60 * 1000), async (req, res, next) => {
+  try {
+    const input = z.strictObject({
+      messages: z.array(z.strictObject({
+        role: z.enum(['user', 'assistant']),
+        content: z.string().trim().min(1).max(1200),
+      })).min(1).max(10),
+    }).parse(req.body);
+    const answer = await answerCustomerCare(input.messages);
+    if (!answer) return res.status(503).json({ code: 'AI_UNAVAILABLE' });
+    return res.json(answer);
+  } catch (error) {
+    return next(error);
+  }
+});
 supportRoutes.post('/tickets', authRateLimit(5, 30 * 60 * 1000), async (req, res, next) => {
   try {
     const ticket = z.strictObject({

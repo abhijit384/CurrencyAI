@@ -24,6 +24,7 @@ const messages: Record<string, string> = {
   AUTH_RATE_LIMITED: 'Too many attempts. Please wait and try again.',
   DATABASE_UNAVAILABLE: 'The cloud database is temporarily unavailable. Please try again shortly.',
   API_UNAVAILABLE: 'The CurrencyAI cloud service may still be starting. Please wait a moment and try again.',
+  AI_UNAVAILABLE: 'CurrencyAI’s help assistant is unavailable right now. Please try again shortly.',
   EMAIL_SERVICE_UNAVAILABLE: 'Email verification is temporarily unavailable. Please try again.',
   OFFLINE: 'CurrencyAI Web needs an internet connection for this analysis.',
   RESULT_EXPIRED: 'This result expired. Please scan again before saving.',
@@ -97,6 +98,12 @@ const challenge = z.object({
 });
 const deleted = z.object({ deleted: z.boolean() });
 const supportTicketResult = z.object({ caseId: z.string().min(8), received: z.literal(true) });
+const supportAnswer = z.object({
+  answer: z.string(),
+  resolved: z.boolean(),
+  category: z.enum(['account', 'scan', 'accessibility', 'privacy', 'technical', 'other']),
+  ticketSummary: z.string(),
+});
 export const api = {
   me: (signal?: AbortSignal) =>
     request('auth/me', z.object({ user: userSchema }), undefined, signal),
@@ -138,6 +145,8 @@ export const api = {
   clearHistory: () => request('history', z.object({ deletedCount: z.number() }), undefined, undefined, 'DELETE'),
   supportTicket: (ticket: { name: string; email: string; category: 'account' | 'scan' | 'accessibility' | 'privacy' | 'technical' | 'other'; message: string }) =>
     request('support/tickets', supportTicketResult, ticket),
+  supportAssistantChat: (messages: { role: 'user' | 'assistant'; content: string }[]) =>
+    request('support/assistant/chat', supportAnswer, { messages }),
   requestAccountDeletion: () => request('auth/account/delete/request', challenge, {}),
   confirmAccountDeletion: (challengeId: string, code: string) => request('auth/account/delete/confirm', z.object({ ok: z.boolean() }), { challengeId, code }),
   saveResult: (scanId: string) => request('history', z.object({ id: z.string() }), { scanId }),

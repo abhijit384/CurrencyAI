@@ -18,6 +18,7 @@ vi.mock('next/headers', () => ({
     },
   }),
 }));
+vi.mock('../lib/serviceWake', () => ({ ensureServiceAwake: vi.fn(async () => {}) }));
 import { GET, POST } from '../app/api/currency/[...path]/route';
 const origin = 'http://localhost:3000';
 const ctx = (path: string) => ({ params: Promise.resolve({ path: path.split('/') }) });
@@ -98,6 +99,21 @@ describe('server session boundary', () => {
     expect(vi.mocked(fetch).mock.calls[0]?.[1]?.headers).toEqual(
       expect.objectContaining({ Authorization: 'Bearer secret' }),
     );
+  });
+  it('proxies AI customer-care chat without requiring a session', async () => {
+    vi.mocked(fetch).mockResolvedValue(Response.json({
+      answer: 'Use Profile to request account deletion and confirm it by email code.',
+      resolved: true,
+      category: 'account',
+      ticketSummary: '',
+    }));
+    const messages = [{ role: 'user', content: 'How do I delete my account?' }];
+    const response = await post('support/assistant/chat', { messages });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ resolved: true, category: 'account' });
+    expect(vi.mocked(fetch).mock.calls[0]?.[0].toString()).toMatch(/support\/assistant\/chat$/);
+    expect(vi.mocked(fetch).mock.calls[0]?.[1]?.headers).not.toHaveProperty('Authorization');
+    expect(JSON.parse(vi.mocked(fetch).mock.calls[0]?.[1]?.body as string)).toEqual({ messages });
   });
   it('blocks cross-origin writes before contacting the backend', async () => {
     const res = await POST(

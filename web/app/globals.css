@@ -4112,3 +4112,57 @@ html[data-motion='reduce'] .customer-care-orb { animation:none; transform:none; 
 @media(prefers-reduced-motion:reduce) { .customer-care-orb { animation:none; transform:none; } }
 @media(max-width:700px) { .customer-care-hero { grid-template-columns:1fr; } .customer-care-orb { width:118px; } .customer-care-section-heading { align-items:stretch; flex-direction:column; } .customer-care-search { flex-basis:auto; } .customer-care-ticket { grid-template-columns:1fr; } .customer-care-ticket-copy { position:static; } }
 @media(max-width:480px) { .customer-care-form-grid { grid-template-columns:1fr; } .customer-care-faq summary { padding:17px; } .customer-care-faq > p { padding:0 17px 19px; } }
+
+.customer-chat { display:grid; gap:20px; padding:clamp(20px,4vw,40px); }
+.customer-chat-head { display:flex; align-items:center; justify-content:space-between; gap:16px; padding-bottom:18px; border-bottom:1px solid var(--line); }
+.customer-chat-head h2 { margin:6px 0 0; font-size:clamp(1.5rem,3vw,2.2rem); }
+.customer-chat-status { display:flex; align-items:center; gap:8px; padding:9px 13px; color:var(--muted); border:1px solid var(--line); border-radius:999px; font-size:.82rem; }
+.customer-chat-status i { width:8px; height:8px; border-radius:50%; background:var(--green); box-shadow:0 0 12px var(--green); }
+.customer-chat-log { display:grid; align-content:start; gap:17px; min-height:180px; max-height:540px; overflow:auto; padding:6px 3px 14px; scroll-behavior:smooth; }
+.customer-chat-message { display:flex; align-items:flex-start; gap:10px; max-width:min(88%,760px); }
+.customer-chat-message.user { justify-self:end; }
+.customer-chat-message p { margin:0; padding:14px 17px; border:1px solid var(--line); border-radius:18px 18px 18px 5px; background:color-mix(in srgb,var(--surface) 80%,var(--green) 8%); line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere; }
+.customer-chat-message.user p { border-radius:18px 18px 5px 18px; background:color-mix(in srgb,var(--green) 17%,var(--surface)); }
+.customer-chat-avatar { display:grid; place-items:center; flex:0 0 30px; height:30px; border-radius:50%; color:#072019; background:var(--green); font-weight:800; }
+.customer-chat-suggestions { display:flex; flex-wrap:wrap; gap:9px; }
+.customer-chat-suggestion { padding:9px 13px; border:1px solid var(--line); border-radius:999px; color:var(--text); background:var(--surface); text-align:left; font:inherit; font-size:.86rem; cursor:pointer; }
+.customer-chat-suggestion:hover { border-color:var(--green); }
+.customer-chat-composer { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:12px; padding:10px; border:1px solid var(--line); border-radius:20px; background:color-mix(in srgb,var(--surface) 92%,transparent); }
+.customer-chat-composer textarea { width:100%; min-height:54px; max-height:160px; padding:12px; resize:vertical; border:0; outline:0; color:var(--text); background:transparent; font:inherit; }
+.customer-chat-composer .button { min-height:48px; }
+.customer-chat-privacy { margin:0; color:var(--muted); font-size:.83rem; line-height:1.6; }
+.customer-chat-thinking { display:flex; align-items:center; gap:5px; min-width:70px; }
+.customer-chat-thinking i { width:7px; height:7px; border-radius:50%; background:var(--green); animation:care-dot 1s ease-in-out infinite; }
+.customer-chat-thinking i:nth-child(2) { animation-delay:.16s; }
+.customer-chat-thinking i:nth-child(3) { animation-delay:.32s; }
+.customer-chat-escalation { display:grid; gap:12px; padding:20px; border:1px solid color-mix(in srgb,var(--coral) 50%,var(--line)); border-radius:20px; background:color-mix(in srgb,var(--coral) 6%,var(--surface)); }
+.customer-chat-escalation h3 { margin:0; }
+.customer-chat-summary { margin:0; padding:13px 15px; border-left:3px solid var(--green); background:color-mix(in srgb,var(--green) 8%,var(--surface)); white-space:pre-wrap; }
+.customer-chat-ticket-form { display:flex; flex-wrap:wrap; align-items:end; gap:12px; }
+.customer-chat-ticket-form .field { display:grid; gap:6px; flex:1 1 210px; }
+.customer-chat-ticket-form .field input { min-height:46px; padding:10px 13px; border:1px solid var(--line); border-radius:12px; color:var(--text); background:var(--surface); }
+.customer-chat-escalation > small { color:var(--muted); line-height:1.5; }
+@keyframes care-dot { 0%,80%,100% { transform:translateY(0); opacity:.5; } 40% { transform:translateY(-5px); opacity:1; } }
+html[data-theme='light'] .customer-chat-message p { background:#f2f6f2; }
+html[data-theme='light'] .customer-chat-message.user p { background:#e4f6ee; }
+html[data-motion='reduce'] .customer-chat-thinking i { animation:none; }
+@media(prefers-reduced-motion:reduce) { .customer-chat-thinking i { animation:none; } }
+@media(max-width:560px) { .customer-chat-head { align-items:flex-start; flex-direction:column; } .customer-chat-message { max-width:95%; } .customer-chat-composer { grid-template-columns:1fr; } .customer-chat-composer .button { justify-self:end; min-width:96px; } .customer-chat-ticket-form { align-items:stretch; flex-direction:column; } }
+.profile-delete-card { display:grid; gap:20px; border-color:color-mix(in srgb,var(--coral) 42%,var(--line)); scroll-margin-top:110px; }
+.profile-delete-card h2 { margin:5px 0 8px; }
+.profile-delete-card > div:first-child > p:last-child { max-width:700px; color:var(--muted); }
+.profile-delete-confirm { display:grid; gap:14px; max-width:560px; }
+.profile-delete-confirm > p { margin:0; }
+.profile-delete-confirm > .field { font-weight:700; }
+.profile-delete-code { max-width:240px; min-height:50px; padding:12px 15px; border:1px solid var(--line); border-radius:13px; color:var(--text); background:var(--surface); font:inherit; letter-spacing:.25em; }
+.profile-delete-actions { display:flex; flex-wrap:wrap; gap:10px; }
+
+/* Homepage note cards use licensed banknote reference photographs. */
+.note-art { padding: 0; isolation: isolate; }
+.note-art::before,
+.note-art::after { content: none; }
+.note-art > :not(.note-art-image) { display: none; }
+.note-art-image { object-fit: cover; object-position: center; border-radius: inherit; }
+.denomination-card .note-art { transform: rotate(-2deg); }
+.denomination-attribution { max-width: 900px; line-height: 1.75; }
+.denomination-attribution a { color: var(--green); text-decoration: underline; text-underline-offset: 3px; }

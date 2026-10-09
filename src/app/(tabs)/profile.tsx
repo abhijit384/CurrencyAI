@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { DepthButton, GlassPanel, Screen } from '@/components/ui';
 import { AuthField } from '@/components/auth/AuthUI';
 import { useAuth } from '@/contexts/AuthContext';
@@ -10,6 +10,7 @@ import { voiceRouter as router } from '@/accessibility/voiceNavigation';
 import { palette, spacing } from '@/theme';
 import { useSettings } from '@/contexts/SettingsContext';
 import { isValidDateOfBirth, isValidIndianPhone, normalizeIndianPhone } from '@/auth/validation';
+import { apiRequest } from '@/api/client';
 export default function Profile() {
   const { user, logout, updateProfile } = useAuth();
   const { theme } = useSettings();
@@ -21,6 +22,10 @@ export default function Profile() {
   const [dateOfBirth, setDateOfBirth] = useState(user?.dateOfBirth ?? '');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [deletionBusy, setDeletionBusy] = useState(false);
+  const [deletionChallenge, setDeletionChallenge] = useState<{ challengeId: string; emailHint: string; expiresInSeconds: number } | null>(null);
+  const [deletionCode, setDeletionCode] = useState('');
+  const [deletionError, setDeletionError] = useState('');
   const saveProfile = async () => {
     setError('');
     setNotice('');
@@ -50,6 +55,52 @@ export default function Profile() {
       setBusy(false);
     }
   };
+  const sendDeletionCode = async () => {
+    setDeletionBusy(true);
+    setDeletionError('');
+    try {
+      const challenge = await apiRequest<{ challengeId: string; emailHint: string; expiresInSeconds: number }>('/auth/account/delete/request', {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+      setDeletionChallenge(challenge);
+      setDeletionCode('');
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : 'We could not send the confirmation email.';
+      setDeletionError(message);
+      voice.error(message);
+    } finally {
+      setDeletionBusy(false);
+    }
+  };
+  const confirmDeletion = async () => {
+    if (!deletionChallenge || deletionCode.length !== 6) return;
+    setDeletionBusy(true);
+    setDeletionError('');
+    try {
+      const result = await apiRequest<{ ok: boolean }>('/auth/account/delete/confirm', {
+        method: 'POST',
+        body: JSON.stringify({ challengeId: deletionChallenge.challengeId, code: deletionCode }),
+      });
+      if (!result.ok) throw new Error('The account could not be deleted.');
+      await logout();
+      router.replace('/auth/welcome');
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : 'The account could not be deleted.';
+      setDeletionError(message);
+      voice.error(message);
+    } finally {
+      setDeletionBusy(false);
+    }
+  };
+  const requestDeletionConfirmation = () => Alert.alert(
+    'Delete CurrencyAI account?',
+    'This permanently deletes your account and associated account data. We will first email a confirmation code to your verified email address.',
+    [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Send email code', style: 'destructive', onPress: () => void sendDeletionCode() },
+    ],
+  );
   return (
     <Screen>
       <ScrollView>
@@ -145,6 +196,41 @@ export default function Profile() {
           >
             Log out
           </DepthButton>
+          <View style={[styles.deleteAccount, { borderColor: current.danger }]}>
+            <Text style={[styles.deleteTitle, { color: current.danger }]}>Delete account</Text>
+            <Text style={[styles.sectionNote, { color: current.textMuted }]}>Account deletion requires a confirmation code sent to your verified email. This action cannot be undone.</Text>
+            {!deletionChallenge ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Request account deletion confirmation code"
+                accessibilityState={{ disabled: deletionBusy, busy: deletionBusy }}
+                disabled={deletionBusy}
+                onPress={requestDeletionConfirmation}
+                style={({ pressed }) => [styles.deleteButton, { borderColor: current.danger, opacity: pressed ? 0.78 : 1 }]}
+              >
+                <Text style={[styles.deleteButtonText, { color: current.danger }]}>{deletionBusy ? 'Sending confirmation…' : 'Request account deletion'}</Text>
+              </Pressable>
+            ) : (
+              <View style={styles.deleteConfirm}>
+                <Text style={[styles.sectionNote, { color: current.textMuted }]}>Enter the six-digit code sent to {deletionChallenge.emailHint}. It expires in {Math.ceil(deletionChallenge.expiresInSeconds / 60)} minutes.</Text>
+                <TextInput
+                  accessibilityLabel="Account deletion email code"
+                  accessibilityHint="Enter the six-digit code sent to your verified email."
+                  autoComplete="one-time-code"
+                  keyboardType="number-pad"
+                  maxLength={6}
+                  value={deletionCode}
+                  onChangeText={(value) => setDeletionCode(value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="6-digit email code"
+                  placeholderTextColor={current.textMuted}
+                  style={[styles.deleteCode, { color: current.text, borderColor: current.border, backgroundColor: theme === 'light' ? '#F3F7F3' : 'rgba(3,12,8,0.55)' }]}
+                />
+                <DepthButton disabled={deletionBusy || deletionCode.length !== 6} accessibilityState={{ disabled: deletionBusy || deletionCode.length !== 6, busy: deletionBusy }} onPress={() => void confirmDeletion()}>{deletionBusy ? 'Deleting account…' : 'Confirm permanent deletion'}</DepthButton>
+                <Pressable accessibilityRole="button" disabled={deletionBusy} onPress={() => { setDeletionChallenge(null); setDeletionCode(''); setDeletionError(''); }}><Text style={[styles.deleteCancel, { color: current.textMuted }]}>Cancel</Text></Pressable>
+              </View>
+            )}
+            {!!deletionError && <Text accessibilityRole="alert" style={[styles.error, { color: current.danger }]}>{deletionError}</Text>}
+          </View>
           <RepeatInstruction voice={voice} />
         </GlassPanel>
       </ScrollView>
@@ -172,4 +258,11 @@ const styles = StyleSheet.create({
   note: { fontSize: 17 },
   error: { fontSize: 16 },
   notice: { fontSize: 16 },
+  deleteAccount: { gap: 12, borderWidth: 1, borderRadius: 18, padding: 16, marginTop: spacing.sm },
+  deleteTitle: { fontSize: 19, fontWeight: '800' },
+  deleteButton: { minHeight: 48, padding: 12, borderWidth: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  deleteButtonText: { fontSize: 15, fontWeight: '800' },
+  deleteConfirm: { gap: 12 },
+  deleteCode: { minHeight: 50, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, fontSize: 18, letterSpacing: 4 },
+  deleteCancel: { paddingVertical: 8, textAlign: 'center', fontWeight: '700' },
 });

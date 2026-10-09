@@ -102,9 +102,9 @@ export function Navbar() {
                   {label}
                 </Link>
               ))}
-              <Link href={user ? '/profile' : '/login'}>{user ? 'Profile' : 'Log in'}</Link>
-              <Link href="/customer-care">Customer care</Link>
+              {!user && <Link href="/login">Log in</Link>}
               {!user && <Link href="/signup">Create account</Link>}
+              {user && <Link href="/profile#delete-account">Delete account</Link>}
             </nav>
           </details>
         </div>

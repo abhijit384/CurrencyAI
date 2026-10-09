@@ -1,105 +1,162 @@
 'use client';
 
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api } from '@/services/api';
 import { useAuth } from '@/components/Providers';
 
-const faqs = [
-  { question: 'Which Indian banknotes can CurrencyAI identify?', answer: 'CurrencyAI supports ₹10, ₹20, ₹50, ₹100, ₹200 and ₹500 notes. ₹2000 is treated as unsupported. The result is an automated visual assessment, not a guarantee of authenticity.' },
-  { question: 'Why does a scan say “Unable to verify”?', answer: 'The image may be unclear, the visible evidence may not agree, or the analysis service may be temporarily unavailable. Retake the photo in even light, keep the whole note in frame, and avoid glare. An uncertain result is not a REAL or FAKE verdict.' },
-  { question: 'How do I get a sharper scan?', answer: 'Place one note on a plain contrasting surface, keep it flat, include all four edges, hold the camera steady, and use bright indirect light. Avoid shadows, reflections, fingers over printed details, and multiple notes in one image.' },
-  { question: 'Can CurrencyAI guarantee that a note is genuine?', answer: 'No. CurrencyAI provides automated visual assistance only. It cannot inspect tactile, ultraviolet, infrared, machine-readable, or other features that are not visible in your image.' },
-  { question: 'How do I save or remove a scan from history?', answer: 'Save an eligible result from the result screen. Open History to remove an individual saved scan or clear your saved history.' },
-  { question: 'Why am I asked to complete my profile?', answer: 'Existing accounts missing a valid date of birth or Indian mobile number are asked to add only the missing details. Email verification confirms the update. CurrencyAI does not send phone verification codes.' },
-  { question: 'How can I recover my account?', answer: 'Choose Forgot password on the login page and follow the email verification steps. If you cannot access the account email, send a customer-care ticket with a reply address you can use.' },
-  { question: 'How do I enable voice guidance?', answer: 'Use the Voice control in the website header. Your browser must allow speech output; you can also use your device screen reader and keyboard navigation.' },
-  { question: 'What happens to a support ticket?', answer: 'CurrencyAI creates a unique case ID and sends the message to customer care. Keep the case ID so you can refer to the same request in a follow-up.' },
+type ChatMessage = { role: 'user' | 'assistant'; content: string };
+type TicketDraft = {
+  category: 'account' | 'scan' | 'accessibility' | 'privacy' | 'technical' | 'other';
+  summary: string;
+};
+
+const suggestions = [
+  'Which Indian banknotes can CurrencyAI identify?',
+  'Why does a scan say Unable to verify?',
+  'How do I recover my account?',
+  'How do I delete my account?',
+  'How do I enable voice guidance?',
 ];
-const categories = [
-  ['account', 'Account and sign-in'], ['scan', 'Scanning and results'], ['accessibility', 'Accessibility'],
-  ['privacy', 'Privacy'], ['technical', 'Technical issue'], ['other', 'Something else'],
-] as const;
 
 export default function CustomerCarePage() {
   const { user } = useAuth();
-  const [query, setQuery] = useState('');
-  const [name, setName] = useState<string | null>(null);
-  const [email, setEmail] = useState<string | null>(null);
-  const formName = name ?? user?.name ?? '';
-  const formEmail = email ?? user?.email ?? '';
-  const [category, setCategory] = useState<(typeof categories)[number][0]>('technical');
-  const [message, setMessage] = useState('');
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
+  const [ticketBusy, setTicketBusy] = useState(false);
   const [error, setError] = useState('');
+  const [ticketError, setTicketError] = useState('');
+  const [ticket, setTicket] = useState<TicketDraft | null>(null);
   const [caseId, setCaseId] = useState('');
+  const [contactName, setContactName] = useState('');
+  const [contactEmail, setContactEmail] = useState('');
+  const conversationEnd = useRef<HTMLDivElement>(null);
 
-  const visibleFaqs = useMemo(() => {
-    const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    if (!words.length) return faqs;
-    return faqs.filter((item) => words.every((word) => `${item.question} ${item.answer}`.toLowerCase().includes(word)));
-  }, [query]);
+  useEffect(() => {
+    conversationEnd.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [messages, ticket, caseId]);
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function ask(question: string) {
+    const content = question.trim();
+    if (!content || busy || content.length > 1200) return;
+    const next: ChatMessage[] = [...messages, { role: 'user' as const, content }].slice(-10);
+    setMessages(next);
+    setDraft('');
     setBusy(true);
-    setError('');
     setCaseId('');
+    setError('');
+    setTicket(null);
+    setTicketError('');
     try {
-      const result = await api.supportTicket({ name: formName, email: formEmail, category, message });
-      setCaseId(result.caseId);
-      setMessage('');
+      const response = await api.supportAssistantChat(next);
+      setMessages((current) => [...current, { role: 'assistant' as const, content: response.answer }].slice(-20));
+      if (!response.resolved)
+        setTicket({ category: response.category, summary: response.ticketSummary });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Your ticket could not be sent. Try again shortly.');
+      const message = cause instanceof Error ? cause.message : 'The assistant could not reply. Try again shortly.';
+      setError(message);
+      setMessages((current) => [
+        ...current,
+        { role: 'assistant' as const, content: 'I could not reach the help assistant. Your message has not been sent to support. Please try again.' },
+      ].slice(-20));
     } finally {
       setBusy(false);
     }
   }
 
+  async function createTicket(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!ticket || ticketBusy) return;
+    setTicketBusy(true);
+    setTicketError('');
+    try {
+      const result = await api.supportTicket({
+        name: user?.name ?? contactName,
+        email: user?.email ?? contactEmail,
+        category: ticket.category,
+        message: ticket.summary,
+      });
+      setCaseId(result.caseId);
+      setTicket(null);
+      setMessages((current) => [...current, {
+        role: 'assistant' as const,
+        content: `I’ve created a support case for you. Your case ID is ${result.caseId}. Keep it for follow-up.`,
+      }].slice(-20));
+    } catch (cause) {
+      setTicketError(cause instanceof Error ? cause.message : 'The support case could not be created. Please try again.');
+    } finally {
+      setTicketBusy(false);
+    }
+  }
+
   return (
-    <div className="content-page page-width customer-care-page">
+    <div className="content-page page-width customer-care-page customer-chat-page">
       <header className="customer-care-hero glass-card">
         <div className="customer-care-orb" aria-hidden="true"><span>CAI</span><i /><i /></div>
         <div>
           <p className="eyebrow">CURRENCYAI / CUSTOMER CARE</p>
-          <h1>How can we help?</h1>
-          <p>Search trusted CurrencyAI answers first. If you still need help, send a private support ticket and keep its case ID.</p>
+          <h1>Ask CurrencyAI.</h1>
+          <p>Chat with the CurrencyAI assistants for product help. If they can’t resolve your issue, they’ll prepare a support case for the customer-care team.</p>
         </div>
       </header>
 
-      <section className="customer-care-section" aria-labelledby="faq-heading">
-        <div className="section-heading customer-care-section-heading">
-          <div><p className="eyebrow">QUICK ANSWERS</p><h2 id="faq-heading">CurrencyAI help desk.</h2></div>
-          <label className="customer-care-search"><span className="sr-only">Search help topics</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search a question…" type="search" /></label>
-        </div>
-        <div className="customer-care-faq-list">
-          {visibleFaqs.length ? visibleFaqs.map((faq) => (
-            <details className="customer-care-faq glass-card" key={faq.question}>
-              <summary><span>{faq.question}</span><b aria-hidden="true">+</b></summary>
-              <p>{faq.answer}</p>
-            </details>
-          )) : <p className="customer-care-empty">No matching answer yet. Send us a ticket and we’ll help you directly.</p>}
-        </div>
-      </section>
-
-      <section className="customer-care-ticket glass-card" id="contact-support" aria-labelledby="ticket-heading">
-        <div className="customer-care-ticket-copy">
-          <p className="eyebrow">STILL NEED A PERSON?</p>
-          <h2 id="ticket-heading">Create a support case.</h2>
-          <p>Tell us what happened. We’ll assign a unique case ID that you can use in follow-up messages.</p>
-          <div className="customer-care-route"><span aria-hidden="true">✦</span><div><strong>Private email support</strong><small>Your message goes to CurrencyAI customer care.</small></div></div>
-        </div>
-        <form className="customer-care-form" onSubmit={(event) => void submit(event)} aria-busy={busy}>
-          <div className="customer-care-form-grid">
-            <label className="field"><span>Your name</span><input autoComplete="name" maxLength={80} minLength={2} required value={formName} onChange={(event) => setName(event.target.value)} /></label>
-            <label className="field"><span>Reply email</span><input autoComplete="email" maxLength={254} required type="email" value={formEmail} onChange={(event) => setEmail(event.target.value)} /></label>
+      <section className="customer-chat glass-card" aria-labelledby="assistant-heading">
+        <div className="customer-chat-head">
+          <div>
+            <p className="eyebrow">AI CUSTOMER CARE</p>
+            <h2 id="assistant-heading">How can I help?</h2>
           </div>
-          <label className="field"><span>What do you need help with?</span><select value={category} onChange={(event) => setCategory(event.target.value as typeof category)}>{categories.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
-          <label className="field"><span>How can we help?</span><textarea minLength={15} maxLength={4000} rows={5} required value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Describe the issue. Please don’t include passwords or verification codes." /></label>
-          {error && <p className="error-state" role="alert">{error}</p>}
-          {caseId && <div className="customer-care-success" role="status"><strong>Ticket received</strong><span>Your case ID is <code>{caseId}</code>. Keep it for follow-up.</span></div>}
-          <button className="button primary" type="submit" disabled={busy}>{busy ? 'Sending securely…' : 'Send support ticket'}</button>
-          <small className="customer-care-privacy">Never include your password, one-time code, or payment details.</small>
+          <span className="customer-chat-status"><i aria-hidden="true" /> CurrencyAI assistant</span>
+        </div>
+
+        <div className="customer-chat-log" role="log" aria-label="Customer care conversation" aria-live="polite" aria-relevant="additions text">
+          <div className="customer-chat-message assistant">
+            <span className="customer-chat-avatar" aria-hidden="true">C</span>
+            <p>Hello{user?.name ? ` ${user.name.split(/\s+/)[0]}` : ''}. I can help with CurrencyAI accounts, scans, accessibility and privacy. Please don’t send passwords or verification codes.</p>
+          </div>
+          {messages.map((message, index) => (
+            <div className={`customer-chat-message ${message.role}`} key={`${index}-${message.role}`}>
+              {message.role === 'assistant' && <span className="customer-chat-avatar" aria-hidden="true">C</span>}
+              <p>{message.content}</p>
+            </div>
+          ))}
+          {busy && <div className="customer-chat-message assistant" role="status"><span className="customer-chat-avatar" aria-hidden="true">C</span><p className="customer-chat-thinking"><i /><i /><i /><span className="sr-only">CurrencyAI is thinking</span></p></div>}
+          {caseId && <p className="customer-care-success" role="status">Support case received · <code>{caseId}</code></p>}
+          <div ref={conversationEnd} />
+        </div>
+
+        {!messages.length && (
+          <div className="customer-chat-suggestions" aria-label="Suggested questions">
+            {suggestions.map((question) => <button type="button" className="customer-chat-suggestion" key={question} onClick={() => void ask(question)} disabled={busy}>{question}</button>)}
+          </div>
+        )}
+
+        <form className="customer-chat-composer" onSubmit={(event) => { event.preventDefault(); void ask(draft); }} aria-busy={busy}>
+          <label className="sr-only" htmlFor="customer-chat-input">Ask CurrencyAI customer care</label>
+          <textarea id="customer-chat-input" value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={1200} rows={2} placeholder="Type your question…" disabled={busy} />
+          <button className="button primary" type="submit" disabled={busy || !draft.trim()}> {busy ? 'Thinking…' : 'Send'} </button>
         </form>
+        <p className="customer-chat-privacy">Don’t include passwords, one-time codes, API keys, or payment details. Chat messages are used to answer this request and aren’t written to server logs.</p>
+        {error && <p className="error-state" role="alert">{error}</p>}
+
+        {ticket && !caseId && (
+          <section className="customer-chat-escalation" aria-labelledby="escalation-heading">
+            <p className="eyebrow">THE ASSISTANT COULDN’T RESOLVE THIS</p>
+            <h3 id="escalation-heading">Create an AI-prepared support case.</h3>
+            <p className="customer-chat-summary">{ticket.summary}</p>
+            <form className="customer-chat-ticket-form" onSubmit={(event) => void createTicket(event)} aria-busy={ticketBusy}>
+              {!user && <>
+                <label className="field"><span>Your name</span><input autoComplete="name" minLength={2} maxLength={80} required value={contactName} onChange={(event) => setContactName(event.target.value)} /></label>
+                <label className="field"><span>Reply email</span><input type="email" autoComplete="email" maxLength={254} required value={contactEmail} onChange={(event) => setContactEmail(event.target.value)} /></label>
+              </>}
+              {user && <p>We’ll reply to <strong>{user.email}</strong>.</p>}
+              <button className="button primary" type="submit" disabled={ticketBusy}>{ticketBusy ? 'Creating case…' : 'Create support case'}</button>
+              <button className="button ghost" type="button" disabled={ticketBusy} onClick={() => setTicket(null)}>Keep chatting</button>
+            </form>
+            {ticketError && <p className="error-state" role="alert">{ticketError}</p>}
+            <small>The AI-generated summary above is what will be emailed to customer care. You can review it before sending.</small>
+          </section>
+        )}
       </section>
     </div>
   );

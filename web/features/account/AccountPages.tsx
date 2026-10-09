@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/components/Providers';
 import { Protected } from './Protected';
@@ -257,12 +258,17 @@ function HistoryContent() {
 }
 export function Profile() {
   const { user, refresh } = useAuth();
+  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [name, setName] = useState(user?.name ?? '');
   const [phoneNumber, setPhoneNumber] = useState(user?.phoneNumber ?? '');
   const [dateOfBirth, setDateOfBirth] = useState(user?.dateOfBirth ?? '');
+  const [deletionBusy, setDeletionBusy] = useState(false);
+  const [deletionError, setDeletionError] = useState('');
+  const [deletionChallenge, setDeletionChallenge] = useState<Awaited<ReturnType<typeof api.requestAccountDeletion>> | null>(null);
+  const [deletionCode, setDeletionCode] = useState('');
   const save = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setBusy(true);
@@ -276,6 +282,37 @@ export function Profile() {
       setError(cause instanceof Error ? cause.message : 'Could not save your profile.');
     } finally {
       setBusy(false);
+    }
+  };
+  const requestDeletion = async () => {
+    if (!window.confirm('Permanently delete your CurrencyAI account and associated account data? This cannot be undone.')) return;
+    setDeletionBusy(true);
+    setDeletionError('');
+    try {
+      const challenge = await api.requestAccountDeletion();
+      setDeletionChallenge(challenge);
+      setDeletionCode('');
+    } catch (cause) {
+      setDeletionError(cause instanceof Error ? cause.message : 'We could not send the confirmation email.');
+    } finally {
+      setDeletionBusy(false);
+    }
+  };
+  const confirmDeletion = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!deletionChallenge) return;
+    setDeletionBusy(true);
+    setDeletionError('');
+    try {
+      const result = await api.confirmAccountDeletion(deletionChallenge.challengeId, deletionCode);
+      if (result.ok) {
+        await refresh();
+        router.replace('/');
+      }
+    } catch (cause) {
+      setDeletionError(cause instanceof Error ? cause.message : 'The account could not be deleted.');
+    } finally {
+      setDeletionBusy(false);
     }
   };
   return (
@@ -316,6 +353,29 @@ export function Profile() {
           <Link className="text-link" href="/forgot-password">
             Reset your password <Icon name="arrow" />
           </Link>
+        </section>
+        <section className="glass-card profile-delete-card" id="delete-account" aria-labelledby="delete-account-title">
+          <div>
+            <p className="eyebrow">ACCOUNT CONTROL</p>
+            <h2 id="delete-account-title">Delete your account</h2>
+            <p>Request permanent account deletion. We’ll send a confirmation code to your verified email before removing the account.</p>
+          </div>
+          {!deletionChallenge ? (
+            <button type="button" className="button danger" onClick={() => void requestDeletion()} disabled={deletionBusy}>
+              {deletionBusy ? 'Sending confirmation…' : 'Request account deletion'}
+            </button>
+          ) : (
+            <form className="profile-delete-confirm" onSubmit={(event) => void confirmDeletion(event)} aria-busy={deletionBusy}>
+              <p>Enter the code sent to <strong>{deletionChallenge.emailHint}</strong>. It expires in {Math.ceil(deletionChallenge.expiresInSeconds / 60)} minutes.</p>
+              <label className="field" htmlFor="delete-account-code">Email confirmation code</label>
+              <input id="delete-account-code" className="profile-delete-code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required value={deletionCode} onChange={(event) => setDeletionCode(event.target.value.replace(/\D/g, '').slice(0, 6))} />
+              <div className="profile-delete-actions">
+                <button type="submit" className="button danger" disabled={deletionBusy || deletionCode.length !== 6}>{deletionBusy ? 'Deleting…' : 'Confirm permanent deletion'}</button>
+                <button type="button" className="button ghost" onClick={() => { setDeletionChallenge(null); setDeletionCode(''); setDeletionError(''); }} disabled={deletionBusy}>Cancel</button>
+              </div>
+            </form>
+          )}
+          {deletionError && <p className="error-state" role="alert">{deletionError}</p>}
         </section>
       </div>
     </Protected>

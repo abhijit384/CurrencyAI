@@ -92,8 +92,9 @@ export default function Home() {
               </article>
             ))}
           </div>
-          <p className="fine-print">
-            Decorative denomination studies, not banknote reproductions. ₹2000 remains unsupported.
+          <p className="fine-print denomination-attribution">
+            Reference photos only; not reproductions for verification and not an RBI endorsement.
+            Sources: <a href="https://commons.wikimedia.org/wiki/File:India_new_10_INR,_MG_series,_2018,_obverse.jpg" target="_blank" rel="noreferrer">₹10</a> and <a href="https://commons.wikimedia.org/wiki/File:India_new_50_INR,_MG_series,_2018,_obverse.jpg" target="_blank" rel="noreferrer">₹50</a> photos via Wikimedia Commons; <a href="https://commons.wikimedia.org/wiki/File:5-500_Indian_Rupees.jpg" target="_blank" rel="noreferrer">₹20, ₹100, ₹200 and ₹500</a> photo by HuangWending18072009 (CC0). ₹2000 remains unsupported.
           </p>
         </div>
       </section>

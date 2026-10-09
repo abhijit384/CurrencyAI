@@ -113,6 +113,7 @@ async function handle(req: NextRequest, path: string) {
       'auth/account/delete/confirm': '/auth/account/delete/confirm',
       'auth/password/forgot': '/auth/password/forgot',
       'support/tickets': '/support/tickets',
+      'support/assistant/chat': '/support/assistant/chat',
       scan: '/web/scan',
       history: '/web/history',
     };

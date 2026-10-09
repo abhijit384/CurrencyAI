@@ -143,9 +143,11 @@ export class OpenRouterSecurityProvider {
               type: 'json_schema',
               json_schema: {
                 name:
-                  req.trace?.operation === 'security'
-                    ? 'security_evidence'
-                    : 'denomination_evidence',
+                  req.trace?.operation === 'support'
+                    ? 'support_answer'
+                    : req.trace?.operation === 'security'
+                      ? 'security_evidence'
+                      : 'denomination_evidence',
                 strict: true,
                 schema: req.responseJsonSchema,
               },

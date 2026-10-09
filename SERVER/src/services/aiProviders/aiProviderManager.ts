@@ -8,6 +8,12 @@ import { OpenRouterSecurityProvider } from './openrouterProvider.js';
 import { DOTS_FREE_MODEL } from './openrouterModelOptions.js';
 import type { SecurityVisionProvider, VisionProviderRequest } from './types.js';
 
+export type AIResultValidator = (
+  raw: unknown,
+  provider: SecurityVisionProvider['name'],
+  operation: 'denomination' | 'security' | 'support',
+) => unknown;
+
 const providers: SecurityVisionProvider[] = [
   new GeminiSecurityProvider(),
   new GroqSecurityProvider(),
@@ -29,7 +35,10 @@ export class AIProviderManager {
   get configured() {
     return providers.some((provider) => provider.configured);
   }
-  async requestStructuredEvidence(req: VisionProviderRequest): Promise<unknown | null> {
+  async requestStructuredEvidence(
+    req: VisionProviderRequest,
+    resultValidator?: AIResultValidator,
+  ): Promise<unknown | null> {
     const deadline = cloudDeadline(env.AI_CLOUD_TIMEOUT_MS);
     const started = Date.now();
     let finalFailure: EvidenceFailure = 'GEMINI_CONFIGURATION_ERROR';
@@ -99,7 +108,9 @@ export class AIProviderManager {
             );
             if (raw !== null) {
               try {
-                result = validateCanonicalEvidence(raw, provider.name, trace.operation);
+                if (resultValidator) result = resultValidator(raw, provider.name, trace.operation);
+                else if (trace.operation === 'support') throw new Error('Support validator required');
+                else result = validateCanonicalEvidence(raw, provider.name, trace.operation);
                 resultCategory = 'SUCCESS';
               } catch {
                 failure = 'GEMINI_SCHEMA_ERROR';
