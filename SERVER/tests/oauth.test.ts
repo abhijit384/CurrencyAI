@@ -7,9 +7,15 @@ import { authService } from '../src/services/authService.js';
 import { oauthService } from '../src/services/oauthService.js';
 import { passwordResetService } from '../src/services/passwordResetService.js';
 import { otpService } from '../src/services/otpService.js';
+import { emailService, type OtpEmail } from '../src/services/emailService.js';
 import { env } from '../src/config/env.js';
 
-afterAll(async () => { await database.close(); });
+const deliveredOtpMessages: OtpEmail[] = [];
+
+afterAll(async () => {
+  emailService.setDeliveryForTests(null);
+  await database.close();
+});
 afterEach(() => vi.unstubAllGlobals());
 
 const signing = generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -92,6 +98,10 @@ async function startMicrosoft(identity: { sub: string; email: string }, extraCla
 
 describe('server-mediated OAuth storage and exchange', () => {
   beforeEach(() => {
+    deliveredOtpMessages.length = 0;
+    emailService.setDeliveryForTests(async (message) => {
+      deliveredOtpMessages.push(message);
+    });
     Object.assign(env, {
       GOOGLE_OAUTH_CLIENT_ID: undefined, GOOGLE_OAUTH_CLIENT_SECRET: undefined,
       GOOGLE_OAUTH_REDIRECT_URI: undefined, MICROSOFT_OAUTH_CLIENT_ID: undefined,
@@ -123,9 +133,14 @@ describe('server-mediated OAuth storage and exchange', () => {
     expect(await oauthRepository.consumeGrant(code, 'web')).toBeUndefined();
     const result = await oauthService.exchange(code, 'mobile');
     expect(result.firstLogin).toBe(true);
-    expect(result.user.email).toBe(user.email);
-    expect(result.token).toBeTruthy();
-    expect(Object.keys(result).sort()).toEqual(['firstLogin', 'token', 'user']);
+    expect(result.challengeId).toMatch(/^[0-9a-f-]{36}$/i);
+    expect(result.emailHint).toContain('@example.test');
+    expect(result.expiresInSeconds).toBe(300);
+    expect(Object.keys(result).sort()).toEqual([
+      'challengeId', 'emailHint', 'expiresInSeconds', 'firstLogin', 'resendAvailableInSeconds',
+    ]);
+    expect(deliveredOtpMessages).toHaveLength(1);
+    expect(deliveredOtpMessages[0]).toMatchObject({ to: user.email, purpose: 'login' });
     await expect(oauthService.exchange(code, 'mobile')).rejects.toMatchObject({ code: 'OAUTH_EXCHANGE_INVALID' });
   });
 
@@ -154,13 +169,15 @@ describe('server-mediated OAuth storage and exchange', () => {
     expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1);
   });
 
-  it('rolls grant consumption back when session creation fails internally', async () => {
+  it('rolls grant consumption back when user lookup fails internally', async () => {
     const user = await userRepository.create('OAuth User', 'grant-rollback@example.test', 'provider-only-no-password', true);
     const code = await oauthRepository.createGrant(user.id, 'mobile', true, 'google');
     const findUser = vi.spyOn(userRepository, 'findById').mockRejectedValueOnce(new Error('temporary user lookup failure'));
     await expect(oauthService.exchange(code, 'mobile')).rejects.toThrow('temporary user lookup failure');
     findUser.mockRestore();
-    await expect(oauthService.exchange(code, 'mobile')).resolves.toMatchObject({ user: { id: user.id }, firstLogin: true });
+    await expect(oauthService.exchange(code, 'mobile')).resolves.toMatchObject({
+      challengeId: expect.any(String), firstLogin: true,
+    });
   });
 
   it('rejects expired grants', async () => {
@@ -180,12 +197,16 @@ describe('server-mediated OAuth storage and exchange', () => {
     const first = await startGoogle({ sub: 'google-subject-1', email: 'verified@example.test' });
     const firstSession = await oauthService.exchange(first.code, 'web');
     expect(firstSession.firstLogin).toBe(true);
-    expect(firstSession.user.email).toBe('verified@example.test');
+    expect(firstSession.challengeId).toMatch(/^[0-9a-f-]{36}$/i);
+    const firstUser = await userRepository.findByEmail('verified@example.test');
+    expect(firstUser).toBeDefined();
     const returning = await startGoogle({ sub: 'google-subject-1', email: 'verified@example.test' });
     const returningSession = await oauthService.exchange(returning.code, 'web');
     expect(returningSession.firstLogin).toBe(false);
-    expect(returningSession.user.id).toBe(firstSession.user.id);
-    expect(Object.keys(returningSession).sort()).toEqual(['firstLogin', 'token', 'user']);
+    expect(await userRepository.findByEmail('verified@example.test')).toMatchObject({ id: firstUser!.id });
+    expect(Object.keys(returningSession).sort()).toEqual([
+      'challengeId', 'emailHint', 'expiresInSeconds', 'firstLogin', 'resendAvailableInSeconds',
+    ]);
   });
 
   it('keeps Microsoft callback grants provider-bound and exchangeable', async () => {
@@ -195,17 +216,19 @@ describe('server-mediated OAuth storage and exchange', () => {
       'SELECT provider,client FROM oauth_login_grants WHERE code_hash = ?', hash,
     )).toEqual({ provider: 'microsoft', client: 'web' });
     await expect(oauthService.exchange(callback.code, 'web')).resolves.toMatchObject({
-      user: { email: 'microsoft@example.test', emailVerified: false }, firstLogin: true,
+      firstLogin: true, challengeId: expect.any(String), emailHint: expect.stringContaining('@example.test'),
     });
   });
 
   it('allows returning Microsoft sign-in by the signed subject without changing stored email', async () => {
     const first = await startMicrosoft({ sub: 'returning-ms', email: 'first@example.test' });
-    const session = await oauthService.exchange(first.code, 'web');
+    await oauthService.exchange(first.code, 'web');
     const next = await startMicrosoft({ sub: 'returning-ms', email: 'changed@example.test' });
     await expect(oauthService.exchange(next.code, 'web')).resolves.toMatchObject({
-      user: { id: session.user.id, email: 'first@example.test' }, firstLogin: false,
+      firstLogin: false, emailHint: expect.stringContaining('@example.test'),
     });
+    expect(await userRepository.findByEmail('first@example.test')).toBeDefined();
+    expect(await userRepository.findByEmail('changed@example.test')).toBeUndefined();
   });
 
   it('accepts an email-like Microsoft username as an unverified contact hint', async () => {
@@ -213,7 +236,7 @@ describe('server-mediated OAuth storage and exchange', () => {
       email: undefined, preferred_username: ' User@Example.COM ', name: undefined,
     });
     await expect(oauthService.exchange(callback.code, 'web')).resolves.toMatchObject({
-      user: { email: 'user@example.com', emailVerified: false, name: 'CurrencyAI user' },
+      firstLogin: true, challengeId: expect.any(String), emailHint: 'u***@example.com',
     });
   });
 
