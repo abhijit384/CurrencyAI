@@ -145,8 +145,8 @@ export const api = {
   clearHistory: () => request('history', z.object({ deletedCount: z.number() }), undefined, undefined, 'DELETE'),
   supportTicket: (ticket: { name: string; email: string; category: 'account' | 'scan' | 'accessibility' | 'privacy' | 'technical' | 'other'; message: string }) =>
     request('support/tickets', supportTicketResult, ticket),
-  supportAssistantChat: (messages: { role: 'user' | 'assistant'; content: string }[]) =>
-    request('support/assistant/chat', supportAnswer, { messages }),
+  supportAssistantChat: (messages: { role: 'user' | 'assistant'; content: string }[], language: 'en' | 'hi' | 'bn' = 'en') =>
+    request('support/assistant/chat', supportAnswer, { messages, language }),
   requestAccountDeletion: () => request('auth/account/delete/request', challenge, {}),
   confirmAccountDeletion: (challengeId: string, code: string) => request('auth/account/delete/confirm', z.object({ ok: z.boolean() }), { challengeId, code }),
   saveResult: (scanId: string) => request('history', z.object({ id: z.string() }), { scanId }),

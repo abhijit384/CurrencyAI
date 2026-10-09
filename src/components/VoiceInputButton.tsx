@@ -1,8 +1,12 @@
 import { ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { LocalizedText as Text } from '@/i18n/LocalizedText';
 import { useSettings } from '@/contexts/SettingsContext';
 import { palette } from '@/theme';
+import { pauseVoiceRecognition, resumeVoiceRecognition } from '@/accessibility/voiceRecognitionControl';
+import { voiceGuidance } from '@/accessibility/VoiceAssistantService';
 
 type Props = {
   label: string;
@@ -12,7 +16,7 @@ type Props = {
 };
 
 export function VoiceInputButton({ label, accessibilityLabel, compact = false, onTranscript }: Props) {
-  const { theme } = useSettings();
+  const { theme, settings } = useSettings();
   const current = palette(theme);
   const [listening, setListening] = useState(false);
   const [status, setStatus] = useState('Voice input is ready.');
@@ -42,6 +46,10 @@ export function VoiceInputButton({ label, accessibilityLabel, compact = false, o
       }
       finalReceived.current = true;
       const response = callback.current(transcript);
+      if (response) {
+        AccessibilityInfo.announceForAccessibility(response);
+        voiceGuidance.announceCurrent(response, `manual-voice-${Date.now()}`);
+      }
       setStatus(response || 'Voice input added. Review it before continuing.');
       listeningRef.current = false;
       setListening(false);
@@ -57,11 +65,13 @@ export function VoiceInputButton({ label, accessibilityLabel, compact = false, o
       } else if (event.error !== 'aborted') {
         setStatus('Voice input did not finish. Tap to try again or type instead.');
       }
+      resumeVoiceRecognition('manual');
     });
     const end = ExpoSpeechRecognitionModule.addListener('end', () => {
       listeningRef.current = false;
       setListening(false);
       if (!finalReceived.current && !errorReceived.current) setStatus('No speech was detected. Tap to try again or type instead.');
+      resumeVoiceRecognition('manual');
     });
     return () => {
       start.remove();
@@ -69,6 +79,7 @@ export function VoiceInputButton({ label, accessibilityLabel, compact = false, o
       error.remove();
       end.remove();
       if (listeningRef.current) ExpoSpeechRecognitionModule.abort();
+      resumeVoiceRecognition('manual');
     };
   }, []);
 
@@ -77,25 +88,30 @@ export function VoiceInputButton({ label, accessibilityLabel, compact = false, o
       ExpoSpeechRecognitionModule.stop();
       return;
     }
+    pauseVoiceRecognition('manual');
     try {
       if (!ExpoSpeechRecognitionModule.isRecognitionAvailable()) {
         setStatus('Speech recognition is unavailable. You can type instead.');
+        resumeVoiceRecognition('manual');
         return;
       }
       const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
       if (!permission.granted) {
         setStatus('Allow microphone and speech recognition access to use voice input.');
+        resumeVoiceRecognition('manual');
         return;
       }
+      const language = settings.language === 'hi' ? 'hi-IN' : settings.language === 'bn' ? 'bn-IN' : 'en-IN';
       ExpoSpeechRecognitionModule.start({
-        lang: 'en-IN',
+        lang: language,
         interimResults: true,
         maxAlternatives: 1,
-        contextualStrings: ['CurrencyAI', 'scan currency', 'customer care', 'history', 'profile', 'settings'],
+        contextualStrings: ['CurrencyAI', 'scan currency', 'capture note', 'analyze note', 'customer care', 'history', 'profile', 'settings'],
       });
     } catch {
       setListening(false);
       setStatus('Voice input could not start. You can type instead.');
+      resumeVoiceRecognition('manual');
     }
   };
 
@@ -111,7 +127,7 @@ export function VoiceInputButton({ label, accessibilityLabel, compact = false, o
       >
         <Text style={[styles.buttonText, { color: current.text }]}>{listening ? 'Stop listening' : `🎙 ${label}`}</Text>
       </Pressable>
-      <Text accessibilityLiveRegion="polite" style={[styles.status, compact && styles.visuallyHidden, { color: current.textMuted }]}>{status}</Text>
+      <Text accessibilityLiveRegion="polite" style={[styles.status, compact && status === 'Voice input is ready.' && styles.visuallyHidden, { color: current.textMuted }]}>{status}</Text>
     </View>
   );
 }

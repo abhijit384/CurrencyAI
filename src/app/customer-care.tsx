@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState, useCallback } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { LocalizedText as Text } from '@/i18n/LocalizedText';
 import { apiRequest } from '@/api/client';
 import { RepeatInstruction } from '@/accessibility/VoiceControls';
 import { useScreenVoice } from '@/accessibility/VoiceGuidanceProvider';
@@ -9,6 +11,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useSettings } from '@/contexts/SettingsContext';
 import { VoiceInputButton } from '@/components/VoiceInputButton';
 import { palette, spacing } from '@/theme';
+import { registerVoiceActionHandler } from '@/accessibility/voiceCommandActions';
+import type { VoiceAction } from '@/accessibility/voiceCommands';
 
 type ChatMessage = { role: 'user' | 'assistant'; content: string };
 type Category = 'account' | 'scan' | 'accessibility' | 'privacy' | 'technical' | 'other';
@@ -61,7 +65,7 @@ export default function CustomerCare() {
     try {
       const result = await apiRequest<SupportAnswer>(
         '/support/assistant/chat',
-        { method: 'POST', body: JSON.stringify({ messages: next }) },
+          { method: 'POST', body: JSON.stringify({ messages: next, language: settings.language }) },
         45_000,
       );
       const assistantContent = result.resolved
@@ -111,7 +115,11 @@ export default function CustomerCare() {
         : result.customerConfirmationSent === false
           ? ' A confirmation email could not be sent, but customer care received your case.'
           : '';
-      const receivedMessage = `Your AI-prepared support case was received. Case ID: ${result.caseId}. Keep it for follow-up.${confirmation}`;
+      const receivedMessage = settings.language === 'hi'
+        ? `आपका सहायता अनुरोध प्राप्त हुआ। केस आईडी ${result.caseId} है। आगे के लिए इसे रखें।${result.customerConfirmationSent === true ? ' रसीद आपके ईमेल पर भेजी गई है।' : result.customerConfirmationSent === false ? ' सहायता टीम को अनुरोध मिल गया है, लेकिन पुष्टि ईमेल नहीं भेजा जा सका।' : ''}`
+        : settings.language === 'bn'
+          ? `আপনার সহায়তার অনুরোধ পাওয়া গেছে। কেস আইডি ${result.caseId}। পরে যোগাযোগের জন্য এটি রাখুন।${result.customerConfirmationSent === true ? ' রসিদ আপনার ইমেলে পাঠানো হয়েছে।' : result.customerConfirmationSent === false ? ' সহায়তা দল অনুরোধ পেয়েছে, তবে নিশ্চিতকরণ ইমেল পাঠানো যায়নি।' : ''}`
+          : `Your AI-prepared support case was received. Case ID: ${result.caseId}. Keep it for follow-up.${confirmation}`;
       setMessages((currentMessages) => [
         ...currentMessages,
         { role: 'assistant' as const, content: receivedMessage },
@@ -125,6 +133,26 @@ export default function CustomerCare() {
       setTicketBusy(false);
     }
   };
+
+  useFocusEffect(
+    useCallback(
+      () => registerVoiceActionHandler((action: VoiceAction) => {
+        if (action === 'send-question') {
+          if (!question.trim()) return 'Say your question first, then say send question.';
+          void ask(question);
+          return 'Sending your question to CurrencyAI customer care.';
+        }
+        if (action === 'create-support-ticket') {
+          if (!ticket) return 'CurrencyAI has not prepared a support ticket yet. Ask the assistant for help first.';
+          if (!canCreateTicket) return 'Add your name and reply email before creating a support ticket.';
+          void createTicket();
+          return 'Creating the support ticket.';
+        }
+        return null;
+      }),
+      [question, ticket, canCreateTicket],
+    ),
+  );
 
   const fieldStyle = [
     styles.input,

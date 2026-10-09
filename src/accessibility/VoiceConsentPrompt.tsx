@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { AccessibilityInfo, findNodeHandle, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, findNodeHandle, Modal, Pressable, StyleSheet, Text as NativeText, View } from 'react-native';
+import { LocalizedText as Text } from '@/i18n/LocalizedText';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSettings } from '@/contexts/SettingsContext';
 import { palette, spacing } from '@/theme';
@@ -9,7 +10,7 @@ export function VoiceConsentPrompt({ route }: { route: string }) {
   const { user, loading } = useAuth();
   const { theme, settings, hydrated, update } = useSettings();
   const current = palette(theme);
-  const heading = useRef<Text>(null);
+  const heading = useRef<NativeText>(null);
   const visible = shouldAskVoiceConsent({
     hydrated,
     authenticated: Boolean(user) && !loading,
@@ -36,7 +37,7 @@ export function VoiceConsentPrompt({ route }: { route: string }) {
       <View style={styles.backdrop}>
         <View accessibilityViewIsModal style={[styles.dialog, { backgroundColor: current.surface, borderColor: current.border }]}>
           <Text ref={heading} accessibilityRole="header" style={[styles.title, { color: current.text }]}>Would you like spoken guidance?</Text>
-          <Text style={[styles.body, { color: current.textMuted }]}>CurrencyAI can read page guidance, scan results and customer-care replies aloud. You can change this any time in Settings. All touch controls remain available.</Text>
+          <Text style={[styles.body, { color: current.textMuted }]}>CurrencyAI can read page guidance, scan results and customer-care replies aloud. You can change this any time in Settings. All touch controls remain available. Enabling hands-free commands will request microphone permission.</Text>
           <Pressable accessibilityRole="button" onPress={() => choose(true)} style={[styles.primary, { backgroundColor: current.emerald }]}>
             <Text style={[styles.primaryText, { color: current.background }]}>Turn on spoken guidance</Text>
           </Pressable>

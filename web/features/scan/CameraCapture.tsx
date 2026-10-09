@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 const subscribeToDeviceChanges = () => () => {};
 const getAppleMobileSnapshot = () =>
@@ -122,7 +122,7 @@ export function CameraCapture({
     }
   };
 
-  const toggleTorch = async () => {
+  const toggleTorch = useCallback(async () => {
     const track = stream.current?.getVideoTracks()[0];
     if (!track) return;
     try {
@@ -133,9 +133,9 @@ export function CameraCapture({
       setTorchUnavailable(true);
       setError('This iPhone browser does not expose camera flash control. Use a well-lit room or upload a photo.');
     }
-  };
+  }, [torch]);
 
-  const capture = async () => {
+  const capture = useCallback(async () => {
     if (!ready || captureLock.current || !video.current?.videoWidth) return;
     captureLock.current = true;
     setCapturing(true);
@@ -156,7 +156,18 @@ export function CameraCapture({
       captureLock.current = false;
       setCapturing(false);
     }
-  };
+  }, [onCapture, ready]);
+
+  useEffect(() => {
+    const onVoiceAction = (event: Event) => {
+      const action = (event as CustomEvent<{ action?: string }>).detail?.action;
+      if (action === 'capture' || action === 'hands-free-capture') void capture();
+      else if (action === 'toggle-flash') void toggleTorch();
+      else if (action === 'cancel-countdown') onCancel();
+    };
+    window.addEventListener('currencyai-camera-action', onVoiceAction);
+    return () => window.removeEventListener('currencyai-camera-action', onVoiceAction);
+  }, [capture, toggleTorch, onCancel]);
 
   return (
     <div className="camera-scanner" ref={panel}>

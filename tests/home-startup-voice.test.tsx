@@ -112,7 +112,7 @@ function activity(value: string | null) {
   for (const listener of state.events.get('change') ?? []) listener();
 }
 const homeCalls = () =>
-  state.speak.mock.calls.filter(([text]) => String(text).endsWith(voiceStrings.home));
+  state.speak.mock.calls.filter(([text]) => /CurrencyAI (?:Home|होम|হোম)[.।]/u.test(String(text)));
 let mounted: ReturnType<typeof renderHooks> | undefined;
 beforeEach(() => {
   vi.stubGlobal('__DEV__', true);
@@ -185,6 +185,8 @@ describe('Home intro belongs to authenticated focus, not startup timing', () => 
     await mounted.settle();
     expect(homeCalls()).toHaveLength(1);
     facade.repeat();
+    // Several owner changes serialize native stop promises before a repeated utterance starts.
+    await new Promise((resolve) => setTimeout(resolve, 300));
     await mounted.settle();
     expect(homeCalls()).toHaveLength(2);
   });

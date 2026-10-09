@@ -240,6 +240,19 @@ export class VoiceGuidanceManager {
   repeat(owner: VoiceOwner | null) {
     if (this.isCurrent(owner) && this.last) this.speak(owner, { ...this.last, explicit: true });
   }
+  repeatCurrent() {
+    this.repeat(this.owner);
+  }
+  announceCurrent(text: string, key: string, priority: VoicePriority = 'STATUS') {
+    if (!this.owner) return false;
+    return this.speak(this.owner, {
+      key,
+      text,
+      category: 'INFORMATION',
+      priority,
+      explicit: true,
+    });
+  }
   remember(owner: VoiceOwner | null, message: VoiceMessage) {
     if (this.isCurrent(owner)) this.last = message;
   }

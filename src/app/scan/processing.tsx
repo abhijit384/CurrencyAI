@@ -1,7 +1,8 @@
 import { useNavigation } from 'expo-router';
 import { voiceRouter as router } from '@/accessibility/voiceNavigation';
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, View } from 'react-native';
+import { LocalizedText as Text } from '@/i18n/LocalizedText';
 import { ApiError, apiRequest } from '@/api/client';
 import { CurrencyDecisionEngine } from '@/decision/CurrencyDecisionEngine';
 import { GlassPanel, ProcessingRing, ScanFrame, Screen } from '@/components/ui';

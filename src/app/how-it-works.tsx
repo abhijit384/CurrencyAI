@@ -1,4 +1,5 @@
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
+import { LocalizedText as Text } from '@/i18n/LocalizedText';
 import { GlassPanel, Screen } from '@/components/ui';
 import { useScreenVoice } from '@/accessibility/VoiceGuidanceProvider';
 import { voiceStrings } from '@/accessibility/voiceStrings';

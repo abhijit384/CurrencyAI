@@ -1,6 +1,7 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import { useFocusEffect } from 'expo-router';
 import { voiceRouter as router } from '@/accessibility/voiceNavigation';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Image,
   Linking,
@@ -27,6 +28,8 @@ import { RECOGNITION_MODE } from '@/config/environment';
 import { preloadCurrencyModel } from '@/ml/TFLiteCurrencyRecognitionModel';
 import type { ScanTransaction } from '@/scan/ScanLifecycle';
 import { ScanUploadButtons } from '@/components/ScanUploadButtons';
+import { registerVoiceActionHandler } from '@/accessibility/voiceCommandActions';
+import type { VoiceAction } from '@/accessibility/voiceCommands';
 
 export default function CameraScreen() {
   const [permission, requestPermission] = useCameraPermissions();
@@ -57,6 +60,9 @@ export default function CameraScreen() {
   const [countdown, setCountdown] = useState<number | null>(null);
   const [guidanceState, setGuidanceState] = useState<CameraVoiceState>('SEARCHING_FOR_NOTE');
   const [countdownController] = useState(() => new HandsFreeCountdown());
+  const pendingVoiceAction = useRef<VoiceAction | null>(null);
+  const voiceActionHandler = useRef<(action: VoiceAction) => string | null>(() => null);
+  useFocusEffect(useCallback(() => registerVoiceActionHandler((action) => voiceActionHandler.current(action)), []));
   useEffect(() => {
     preloadCurrencyModel();
     mounted.current = true;
@@ -84,6 +90,89 @@ export default function CameraScreen() {
     },
     [voice.active],
   );
+  useEffect(() => {
+    if (!permission?.granted || !cameraReady || !pendingVoiceAction.current) return;
+    const action = pendingVoiceAction.current;
+    pendingVoiceAction.current = null;
+    const timer = setTimeout(() => {
+      const message = voiceActionHandler.current(action);
+      if (message) voiceGuidance.announceCurrent(message, `deferred-voice-command-${Date.now()}`);
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [permission?.granted, cameraReady]);
+
+  function handleVoiceAction(action: VoiceAction): string | null {
+    if (action === 'allow-camera') {
+      if (permission?.granted) return 'Camera permission is already enabled.';
+      if (!permission?.canAskAgain) {
+        void Linking.openSettings();
+        return 'Opening phone settings. Enable camera permission for CurrencyAI.';
+      }
+      void requestPermission();
+      return 'Requesting camera permission.';
+    }
+    if (!permission) {
+      pendingVoiceAction.current = action;
+      return 'Checking camera permission. I will continue when the camera is ready.';
+    }
+    if (!permission.granted) {
+      if (!permission.canAskAgain) return 'Camera permission is blocked. Open phone settings and allow camera access.';
+      pendingVoiceAction.current = action;
+      void requestPermission().then((result) => {
+        if (!result.granted) pendingVoiceAction.current = null;
+      });
+      return 'Requesting camera permission. I will continue after you allow it.';
+    }
+    if (!cameraReady && ['capture', 'hands-free-capture', 'analyze'].includes(action)) {
+      pendingVoiceAction.current = action;
+      return 'The camera is starting. I will continue your command when it is ready.';
+    }
+    if (action === 'capture') {
+      if (state.imageUri) return 'A photo is already captured. Say analyze note or retake photo.';
+      if (!cameraReady) return 'The camera is still starting. Wait until camera ready, then say capture.';
+      void capture();
+      return 'Capturing the note.';
+    }
+    if (action === 'hands-free-capture') {
+      if (state.imageUri) return 'A photo is already captured. Say analyze note or retake photo.';
+      if (!cameraReady) return 'The camera is still starting. Wait until camera ready.';
+      startCountdown();
+      return 'Starting the five second capture countdown.';
+    }
+    if (action === 'cancel-countdown') {
+      if (countdown === null) return 'There is no capture countdown to cancel.';
+      countdownController.cancel();
+      setCountdown(null);
+      setGuidanceState('SEARCHING_FOR_NOTE');
+      voice.speak('COUNTDOWN_CANCELLED', 'Countdown cancelled.', 'CAMERA_GUIDANCE', 'GUIDANCE', true);
+      return 'Countdown cancelled.';
+    }
+    if (action === 'analyze') {
+      if (!state.imageUri) {
+        if (!cameraReady) return 'The camera is still starting. Wait until camera ready.';
+        void capture();
+        return 'Capturing the note before analysis.';
+      }
+      if (analysisRequested.current) return 'Analysis is already starting.';
+      analysisRequested.current = true;
+      router.replace('/scan/processing');
+      return 'Analyzing the captured note.';
+    }
+    if (action === 'retake') {
+      if (!state.imageUri) return 'There is no captured photo to retake. Say capture to take a photo.';
+      voice.leave();
+      resetScan(true);
+      router.replace('/scan/camera');
+      return 'Ready to take another photo.';
+    }
+    if (action === 'toggle-flash') {
+      if (!cameraReady) return 'The camera is not ready yet.';
+      setTorch((value) => !value);
+      return 'Changing the camera flash setting.';
+    }
+    return null;
+  }
+  voiceActionHandler.current = handleVoiceAction;
 
   if (!permission)
     return (
@@ -111,7 +200,7 @@ export default function CameraScreen() {
         <ScanUploadButtons />
       </Screen>
     );
-  const capture = async () => {
+  async function capture() {
     if (
       !voice.isCurrent() ||
       !camera.current ||
@@ -197,8 +286,8 @@ export default function CameraScreen() {
       captureInFlight.current = false;
       if (mounted.current) setBusy(false);
     }
-  };
-  const startCountdown = () => {
+  }
+  function startCountdown() {
     if (!voice.isCurrent() || !cameraReady || captureInFlight.current) return;
     setCountdown(5);
     setGuidanceState('COUNTDOWN');
@@ -213,7 +302,7 @@ export default function CameraScreen() {
         void capture();
       },
     });
-  };
+  }
   if (state.imageUri)
     return (
       <Screen>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseVoiceCommand } from '../src/accessibility/voiceCommands';
+import { parseVoiceCommand, parseVoiceIntent } from '../src/accessibility/voiceCommands';
 
 describe('mobile voice navigation commands', () => {
   it.each([
@@ -12,5 +12,23 @@ describe('mobile voice navigation commands', () => {
   ] as const)('routes %s', (transcript, route) => expect(parseVoiceCommand(transcript)).toBe(route));
   it('does not interpret unknown speech as a navigation action', () => {
     expect(parseVoiceCommand('delete my account now')).toBeNull();
+  });
+});
+
+describe('mobile voice actions and language commands', () => {
+  it.each([
+    ['take a photo', 'capture'],
+    ['analyze note', 'analyze'],
+    ['turn on flash', 'toggle-flash'],
+    ['delete scan history', 'request-delete-history'],
+    ['हिंदी में बोलें', 'set-language-hindi'],
+    ['বাংলায় বলুন', 'set-language-bengali'],
+    ['ছবি তুলুন', 'capture'],
+  ] as const)('recognizes %s as %s', (transcript, action) => {
+    expect(parseVoiceIntent(transcript)).toEqual({ type: 'action', action });
+  });
+
+  it.each(['मत स्कैन करें', 'করবেন না স্ক্যান', 'do not capture'])('does not execute a negated command: %s', (transcript) => {
+    expect(parseVoiceIntent(transcript)).toBeNull();
   });
 });

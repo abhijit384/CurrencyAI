@@ -14,6 +14,7 @@ import { useWebVoice } from '@/components/WebVoiceGuidanceProvider';
 import { CameraCapture } from './CameraCapture';
 import { ResultView } from './ResultView';
 import { AnalysisVisualization } from './AnalysisVisualization';
+import type { WebVoiceAction } from '@/lib/voiceCommands';
 export function Scanner() { return <Protected><Suspense fallback={<p role="status">Loading scanner…</p>}><ScannerContent /></Suspense></Protected>; }
 function ScannerContent() {
   const { user } = useAuth(), router=useRouter(), query=useSearchParams();
@@ -22,22 +23,58 @@ function ScannerContent() {
   const [camera,setCamera]=useState(false), [phase,setPhase]=useState<'idle'|'preparing'|'analyzing'>('idle');
   const [error,setError]=useState(''), [offline,setOffline]=useState(false);
   const owner=useRef(new ScanRequestOwner()), lock=useRef(false), photoInput=useRef<HTMLInputElement>(null);
+  const pendingCameraAction = useRef<WebVoiceAction | null>(null);
   const { announceStep,cancel }=useWebVoice();
-  const announceCameraReady=useCallback(()=>announceStep('Camera ready. Position one currency note clearly in view.','camera:ready'),[announceStep]);
+  const announceCameraReady=useCallback(()=>{
+    announceStep('Camera ready. Position one currency note clearly in view.','camera:ready');
+    const action = pendingCameraAction.current;
+    if (action) {
+      pendingCameraAction.current = null;
+      window.setTimeout(() => window.dispatchEvent(new CustomEvent('currencyai-camera-action', { detail: { action } })), 120);
+    }
+  },[announceStep]);
   useEffect(()=>{const current=owner.current;const sync=()=>setOffline(!navigator.onLine);sync();window.addEventListener('online',sync);window.addEventListener('offline',sync);return()=>{current.cancel();window.removeEventListener('online',sync);window.removeEventListener('offline',sync);};},[]);
-  const clear=()=>{owner.current.cancel();lock.current=false;cancel();setFront(null);setCamera(false);setError('');setPhase('idle');try{clearResult(sessionStorage);}catch{}};
+  const clear=useCallback(()=>{owner.current.cancel();lock.current=false;cancel();pendingCameraAction.current=null;setFront(null);setCamera(false);setError('');setPhase('idle');try{clearResult(sessionStorage);}catch{}},[cancel]);
   const choose=async(file:File,captured=false)=>{
     clear();const id=crypto.randomUUID();owner.current.begin(id);setPhase('preparing');
     try {const prepared=await prepareImage(file);if(!owner.current.owns(id))return;setFront(prepared);setPhase('idle');announceStep(captured?'Image captured.':'Image ready. Choose Analyze note to continue.',id+':image');}
     catch(error){if(owner.current.owns(id)){setError(error instanceof Error?error.message:'This image could not be opened.');setPhase('idle');}}
   };
-  const analyze=async()=>{
+  const analyze=useCallback(async()=>{
     if(!front || offline || lock.current || !user)return;
     lock.current=true;const id=crypto.randomUUID(),signal=owner.current.begin(id);setPhase('analyzing');setError('');announceStep('Analyzing the note.',id+':processing');
     try {const result=await api.scan(front,id,signal);if(!owner.current.owns(id)||result.scanId!==id)return;storeResult(sessionStorage,user.id,result);setPhase('idle');router.replace('/scan?result='+encodeURIComponent(id));}
     catch(error){if(owner.current.owns(id)){setError(error instanceof Error?error.message:'Could not analyze this image.');setPhase('idle');announceStep('Currency analysis could not be completed. Please try again.',id+':error');}}
     finally{lock.current=false;}
-  };
+  },[front,offline,user,router,announceStep]);
+  useEffect(()=>{
+    const onVoiceAction=(event:Event)=>{
+      const action=(event as CustomEvent<{action?:WebVoiceAction}>).detail?.action;
+      if(!action)return;
+      if(action==='capture'||action==='hands-free-capture'||action==='allow-camera'||action==='toggle-flash'){
+        setError('');
+        if(camera)window.dispatchEvent(new CustomEvent('currencyai-camera-action',{detail:{action}}));
+        else {pendingCameraAction.current=action;setCamera(true);}
+        return;
+      }
+      if(action==='analyze'){
+        if(front)void analyze();
+        else if(camera)window.dispatchEvent(new CustomEvent('currencyai-camera-action',{detail:{action:'capture'}}));
+        else {pendingCameraAction.current='capture';setCamera(true);}
+        return;
+      }
+      if(action==='retake'){
+        if(camera&&!front){window.dispatchEvent(new CustomEvent('currencyai-camera-action',{detail:{action:'capture'}}));return;}
+        clear();
+        pendingCameraAction.current='capture';
+        setCamera(true);
+        return;
+      }
+      if(action==='cancel-countdown')window.dispatchEvent(new CustomEvent('currencyai-camera-action',{detail:{action}}));
+    };
+    window.addEventListener('currencyai-voice-action',onVoiceAction);
+    return()=>window.removeEventListener('currencyai-voice-action',onVoiceAction);
+  },[front,camera,analyze,clear]);
   if(resultId)return <ResultView scanId={resultId}/>;
   return <><div className="content-page page-width" inert={phase === 'analyzing'}><div className="page-title"><p className="eyebrow">CURRENCYAI / WEB SCANNER</p><h1>One note.<br/>A clearer result.</h1><p>Keep the whole note in view with even light and no glare.</p></div>
     {offline&&<p className="offline-banner" role="status">CurrencyAI Web needs an internet connection for analysis.</p>}

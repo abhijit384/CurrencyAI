@@ -30,6 +30,39 @@ describe('CurrencyAI customer-care tickets', () => {
     }), expect.any(Function));
   });
 
+  it.each([
+    ['hi', 'Hindi in Devanagari script'],
+    ['bn', 'Bengali in Bengali script'],
+  ] as const)('asks the customer-care assistant to reply in %s', async (language, instruction) => {
+    const assistant = vi.spyOn(AIProviderManager.prototype, 'requestStructuredEvidence').mockResolvedValue({
+      answer: language === 'hi' ? 'कृपया बेहतर रोशनी में फिर स्कैन करें।' : 'ভালো আলোতে আবার স্ক্যান করুন।',
+      resolved: true,
+      category: 'scan',
+      ticketSummary: '',
+    });
+    const response = await request(app).post('/support/assistant/chat').send({
+      language,
+      messages: [{ role: 'user', content: 'How do I improve a scan?' }],
+    });
+    expect(response.status).toBe(200);
+    expect(assistant).toHaveBeenCalledWith(expect.objectContaining({
+      prompt: expect.stringContaining(instruction),
+    }), expect.any(Function));
+  });
+
+  it('defaults the customer-care language to English for older clients', async () => {
+    const assistant = vi.spyOn(AIProviderManager.prototype, 'requestStructuredEvidence').mockResolvedValue({
+      answer: 'Try a clearer scan.', resolved: true, category: 'scan', ticketSummary: '',
+    });
+    const response = await request(app).post('/support/assistant/chat').send({
+      messages: [{ role: 'user', content: 'How do I improve a scan?' }],
+    });
+    expect(response.status).toBe(200);
+    expect(assistant).toHaveBeenCalledWith(expect.objectContaining({
+      prompt: expect.stringContaining('Reply language: English'),
+    }), expect.any(Function));
+  });
+
   it('rejects malformed chat messages before provider calls', async () => {
     const assistant = vi.spyOn(AIProviderManager.prototype, 'requestStructuredEvidence');
     const response = await request(app).post('/support/assistant/chat').send({

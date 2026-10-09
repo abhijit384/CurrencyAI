@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { LocalizedText as Text } from '@/i18n/LocalizedText';
 import { voiceRouter as router } from '@/accessibility/voiceNavigation';
 import { useScan } from '@/contexts/ScanContext';
 import { DepthButton } from './ui';

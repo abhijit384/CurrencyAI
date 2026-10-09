@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Text } from 'react-native';
+import { LocalizedText as Text } from '@/i18n/LocalizedText';
 import { useLocalSearchParams, type Href } from 'expo-router';
 import { voiceRouter as router } from '@/accessibility/voiceNavigation';
 import { useScreenVoice } from '@/accessibility/VoiceGuidanceProvider';

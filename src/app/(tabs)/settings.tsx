@@ -1,4 +1,5 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { LocalizedText as Text } from '@/i18n/LocalizedText';
 import { useRouter } from 'expo-router';
 import { GlassPanel, Screen } from '@/components/ui';
 import { AccessibilityPreferences } from '@/accessibility/AccessibilityPreferences';

@@ -14,6 +14,7 @@ import { useFocusEffect, useNavigation, usePathname } from 'expo-router';
 import { useSettings } from '@/contexts/SettingsContext';
 import { voiceGuidance } from './VoiceAssistantService';
 import type { VoiceMessage, VoiceOwner } from './VoiceGuidanceManager';
+import { localizeNarration } from '@/i18n/narration';
 const codes = { en: 'en-IN', hi: 'hi-IN', bn: 'bn-IN' };
 const context = createContext({ active: true, screenReader: false, ready: false, route: '' });
 
@@ -126,7 +127,7 @@ export function useScreenVoice(
       if (intro.current) {
         const message: VoiceMessage = {
           key: 'INTRO',
-          text: intro.current,
+          text: localizeNarration(intro.current, settings.language),
           category:
             screen === 'result'
               ? priority === 'CRITICAL'
@@ -166,6 +167,7 @@ export function useScreenVoice(
       active,
       hydrated,
       settings.voiceGuidance,
+      settings.language,
       navigation,
       priority,
       enabled,
@@ -183,20 +185,20 @@ export function useScreenVoice(
         category: VoiceMessage['category'] = 'INFORMATION',
         messagePriority: VoiceMessage['priority'] = 'INFORMATION',
         explicit = false,
-      ) => voiceGuidance.speak(owner, { key, text, category, priority: messagePriority, explicit }),
+      ) => voiceGuidance.speak(owner, { key, text: localizeNarration(text, settings.language), category, priority: messagePriority, explicit }),
       field: (key: string, text: string) => {
         voiceGuidance.cancel(owner);
         if (screenReader)
           voiceGuidance.remember(owner, {
             key,
-            text,
+            text: localizeNarration(text, settings.language),
             category: 'FORM_INSTRUCTION',
             priority: 'GUIDANCE',
           });
         else
           voiceGuidance.speak(owner, {
             key,
-            text,
+            text: localizeNarration(text, settings.language),
             category: 'FORM_INSTRUCTION',
             priority: 'GUIDANCE',
           });
@@ -209,7 +211,7 @@ export function useScreenVoice(
       previewRate: (rate: number) =>
         voiceGuidance.speak(owner, {
           key: 'SPEED_PREVIEW',
-          text: 'This is the selected speech speed.',
+          text: localizeNarration('This is the selected speech speed.', settings.language),
           category: 'INFORMATION',
           priority: 'GUIDANCE',
           explicit: true,
@@ -218,7 +220,7 @@ export function useScreenVoice(
       error: (text: string) =>
         voiceGuidance.speak(owner, {
           key: 'ACTION_ERROR',
-          text,
+          text: localizeNarration(text, settings.language),
           category: 'FORM_ERROR',
           priority: 'CRITICAL',
         }),
@@ -230,7 +232,7 @@ export function useScreenVoice(
           AccessibilityInfo.sendAccessibilityEvent(target, 'focus');
       },
     }),
-    [owner, screenReader, active],
+    [owner, screenReader, active, settings.language],
   );
 }
 export function useVoiceEnvironment() {

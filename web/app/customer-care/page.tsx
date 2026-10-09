@@ -1,10 +1,12 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { api } from '@/services/api';
 import { useAuth } from '@/components/Providers';
 import { useWebVoice } from '@/components/WebVoiceGuidanceProvider';
 import { BrowserVoiceInput } from '@/components/BrowserVoiceInput';
+import { usePreferences } from '@/hooks/usePreferences';
+import type { WebVoiceAction } from '@/lib/voiceCommands';
 
 type ChatMessage = { role: 'user' | 'assistant'; content: string };
 type TicketDraft = {
@@ -22,6 +24,7 @@ const suggestions = [
 
 export default function CustomerCarePage() {
   const { user } = useAuth();
+  const { preferences } = usePreferences();
   const { speak, announceStep } = useWebVoice();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
@@ -35,6 +38,7 @@ export default function CustomerCarePage() {
   const [contactEmail, setContactEmail] = useState('');
   const conversationEnd = useRef<HTMLDivElement>(null);
   const escalationHeading = useRef<HTMLHeadingElement>(null);
+  const voiceActionHandler = useRef<(action: WebVoiceAction) => void>(() => {});
 
   useEffect(() => {
     if (ticket && !caseId) {
@@ -57,10 +61,13 @@ export default function CustomerCarePage() {
     setTicket(null);
     setTicketError('');
     try {
-      const response = await api.supportAssistantChat(next);
-      const assistantContent = response.resolved
-        ? response.answer
-        : `${response.answer} Scroll down to create a customer care ticket if this does not solve your problem.`;
+      const response = await api.supportAssistantChat(next, preferences.language);
+      const escalation = preferences.language === 'hi'
+        ? 'यदि इससे समस्या हल न हो, तो ग्राहक सहायता टिकट बनाने के लिए नीचे जाएँ।'
+        : preferences.language === 'bn'
+          ? 'এতে সমস্যার সমাধান না হলে, গ্রাহক সহায়তার অনুরোধ তৈরি করতে নিচে যান।'
+          : 'Scroll down to create a customer care ticket if this does not solve your problem.';
+      const assistantContent = response.resolved ? response.answer : `${response.answer} ${escalation}`;
       setMessages((current) => [...current, { role: 'assistant' as const, content: assistantContent }].slice(-20));
       if (!response.resolved) {
         setTicket({ category: response.category, summary: response.ticketSummary });
@@ -79,8 +86,8 @@ export default function CustomerCarePage() {
     }
   }
 
-  async function createTicket(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function createTicket(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
     if (!ticket || ticketBusy) return;
     setTicketBusy(true);
     setTicketError('');
@@ -98,7 +105,11 @@ export default function CustomerCarePage() {
         : result.customerConfirmationSent === false
           ? ' A confirmation email could not be sent, but customer care received your case.'
           : '';
-      const receivedMessage = `I’ve created a support case for you. Your case ID is ${result.caseId}. Keep it for follow-up.${confirmation}`;
+      const receivedMessage = preferences.language === 'hi'
+        ? `आपका सहायता अनुरोध बनाया गया है। केस आईडी ${result.caseId} है। आगे की जानकारी के लिए इसे रखें।${result.customerConfirmationSent === true ? ' रसीद आपके ईमेल पर भेजी गई है।' : result.customerConfirmationSent === false ? ' पुष्टि ईमेल नहीं भेजा जा सका, लेकिन सहायता टीम को आपका अनुरोध मिल गया है।' : ''}`
+        : preferences.language === 'bn'
+          ? `আপনার সহায়তার অনুরোধ তৈরি হয়েছে। কেস আইডি ${result.caseId}। পরে যোগাযোগের জন্য এটি রাখুন।${result.customerConfirmationSent === true ? ' রসিদ আপনার ইমেলে পাঠানো হয়েছে।' : result.customerConfirmationSent === false ? ' নিশ্চিতকরণ ইমেল পাঠানো যায়নি, তবে সহায়তা দল আপনার অনুরোধ পেয়েছে।' : ''}`
+          : `I’ve created a support case for you. Your case ID is ${result.caseId}. Keep it for follow-up.${confirmation}`;
       setMessages((current) => [...current, {
         role: 'assistant' as const,
         content: receivedMessage,
@@ -111,6 +122,26 @@ export default function CustomerCarePage() {
       setTicketBusy(false);
     }
   }
+
+  useLayoutEffect(() => {
+    voiceActionHandler.current = (action) => {
+      if (action === 'send-question') {
+        if (draft.trim()) void ask(draft);
+        else speak(preferences.language === 'hi' ? 'पहले अपना सवाल बोलें या लिखें।' : preferences.language === 'bn' ? 'আগে আপনার প্রশ্ন বলুন বা লিখুন।' : 'Say or type a question first.', `empty-customer-question-${Date.now()}`);
+      } else if (action === 'create-support-ticket') {
+        if (ticket && (user || (contactName.trim().length >= 2 && contactEmail.includes('@')))) void createTicket();
+        else speak(preferences.language === 'hi' ? 'पहले CurrencyAI सहायक से बात करें। सहायता अनुरोध तैयार होने पर आप इसे भेज सकते हैं।' : preferences.language === 'bn' ? 'আগে CurrencyAI সহায়কের সঙ্গে কথা বলুন। সহায়তার অনুরোধ তৈরি হলে পাঠাতে পারবেন।' : 'Ask the CurrencyAI assistant first. You can send a support case after it prepares one.', `ticket-not-ready-${Date.now()}`);
+      }
+    };
+  });
+  useEffect(() => {
+    const onVoiceAction = (event: Event) => {
+      const action = (event as CustomEvent<{ action?: WebVoiceAction }>).detail?.action;
+      if (action) voiceActionHandler.current(action);
+    };
+    window.addEventListener('currencyai-voice-action', onVoiceAction);
+    return () => window.removeEventListener('currencyai-voice-action', onVoiceAction);
+  }, []);
 
   return (
     <div className="content-page page-width customer-care-page customer-chat-page">
@@ -135,7 +166,11 @@ export default function CustomerCarePage() {
         <div className="customer-chat-log" role="log" aria-label="Customer care conversation" aria-live="polite" aria-relevant="additions text">
           <div className="customer-chat-message assistant">
             <span className="customer-chat-avatar" aria-hidden="true">C</span>
-            <p>Hello{user?.name ? ` ${user.name.split(/\s+/)[0]}` : ''}. I can help with CurrencyAI accounts, scans, accessibility and privacy. Please don’t send passwords or verification codes.</p>
+            <p>{preferences.language === 'hi'
+              ? `नमस्ते${user?.name ? ` ${user.name.split(/\s+/)[0]}` : ''}। मैं CurrencyAI खाते, स्कैन, सुलभता और गोपनीयता में मदद कर सकता हूँ। कृपया पासवर्ड या सत्यापन कोड न भेजें।`
+              : preferences.language === 'bn'
+                ? `নমস্কার${user?.name ? ` ${user.name.split(/\s+/)[0]}` : ''}। CurrencyAI অ্যাকাউন্ট, স্ক্যান, সহজলভ্যতা ও গোপনীয়তায় সাহায্য করতে পারি। পাসওয়ার্ড বা যাচাইকরণ কোড পাঠাবেন না।`
+                : `Hello${user?.name ? ` ${user.name.split(/\s+/)[0]}` : ''}. I can help with CurrencyAI accounts, scans, accessibility and privacy. Please don’t send passwords or verification codes.`}</p>
           </div>
           {messages.map((message, index) => (
             <div className={`customer-chat-message ${message.role}`} key={`${index}-${message.role}`}>
@@ -157,7 +192,7 @@ export default function CustomerCarePage() {
         <form className="customer-chat-composer" onSubmit={(event) => { event.preventDefault(); void ask(draft); }} aria-busy={busy}>
           <label className="sr-only" htmlFor="customer-chat-input">Ask CurrencyAI customer care</label>
           <textarea id="customer-chat-input" value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={1200} rows={2} placeholder="Type your question…" disabled={busy} />
-          <BrowserVoiceInput label="Speak your question" onTranscript={(transcript) => { setDraft(transcript); return 'Voice input added to your question. Review it, then select Send.'; }} />
+          <BrowserVoiceInput language={preferences.language} label="Speak your question" onTranscript={(transcript) => { setDraft(transcript); return 'Voice input added to your question. Review it, then select Send.'; }} />
           <button className="button primary" type="submit" disabled={busy || !draft.trim()}> {busy ? 'Thinking…' : 'Send'} </button>
         </form>
         <p className="customer-chat-privacy">Don’t include passwords, one-time codes, API keys, or payment details. Chat messages are used to answer this request and aren’t written to server logs.</p>

@@ -146,7 +146,7 @@ describe('web voice ownership and engine recovery', () => {
     voice.announceScreen('/scan');
     voice.unlockVoice();
     expect(played.at(-1)?.text).toContain('CurrencyAI scanner.');
-    expect(notify).toHaveBeenLastCalledWith('ready');
+    expect(notify).toHaveBeenLastCalledWith('speaking');
     voice.announceScreen('/scan');
     voice.unlockVoice();
     vi.advanceTimersByTime(300);
@@ -196,6 +196,22 @@ describe('web voice ownership and engine recovery', () => {
     vi.advanceTimersByTime(100);
     expect(played[0]?.voice?.lang).toBe('en-IN');
     expect(played[0]?.rate).toBe(0.95);
+    synth.getVoices.mockReturnValue([]);
+  });
+  it.each([
+    ['hi' as const, 'hi-IN', 'सुलभ'],
+    ['bn' as const, 'bn-IN', 'সহজলভ্য'],
+  ])('selects %s speech and localized route guidance', (language, locale, text) => {
+    const notify = vi.fn();
+    synth.getVoices.mockReturnValue([{ lang: locale }] as SpeechSynthesisVoice[]);
+    const voice = new WebVoiceManager(notify);
+    voice.setLanguage(language);
+    voice.setEnabled(true);
+    voice.announceScreen('/');
+    vi.advanceTimersByTime(100);
+    expect(played[0]?.lang).toBe(locale);
+    expect(played[0]?.text).toContain(text);
+    expect(notify).toHaveBeenLastCalledWith('speaking');
     synth.getVoices.mockReturnValue([]);
   });
   it('scan again cancels old result and speaks readiness', () => {

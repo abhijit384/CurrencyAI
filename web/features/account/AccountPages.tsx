@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '@/components/Providers';
 import { Protected } from './Protected';
 import { api } from '@/services/api';
@@ -175,12 +175,30 @@ function HistoryContent() {
   const { data, error, retry, deleteItem, deleteAll } = useHistory();
   const [status, setStatus] = useState('all');
   const [denomination, setDenomination] = useState('all');
+  const [confirmClear, setConfirmClear] = useState(false);
   const items =
     data?.history.filter(
       (i) =>
         (status === 'all' || i.status === status) &&
         (denomination === 'all' || i.denomination === denomination),
     ) ?? [];
+  const clearAll = useCallback(async () => {
+    try { await deleteAll(); setConfirmClear(false); }
+    catch { retry(); }
+  }, [deleteAll, retry]);
+  useEffect(() => {
+    const onVoiceAction = (event: Event) => {
+      const action = (event as CustomEvent<{ action?: string }>).detail?.action;
+      if (action === 'refresh-history') retry();
+      else if (action === 'request-delete-history') {
+        if (data?.history.length) setConfirmClear(true);
+      } else if (action === 'confirm-delete-history') {
+        if (confirmClear && data?.history.length) void clearAll();
+      } else if (action === 'cancel-delete-history') setConfirmClear(false);
+    };
+    window.addEventListener('currencyai-voice-action', onVoiceAction);
+    return () => window.removeEventListener('currencyai-voice-action', onVoiceAction);
+  }, [data?.history.length, confirmClear, clearAll, retry]);
   return (
     <div className="content-page page-width">
       <div className="account-heading">
@@ -190,13 +208,20 @@ function HistoryContent() {
           <p>The latest 100 saved scans, from your CurrencyAI account.</p>
         </div>
         <div className="button-row">
-          {data?.history.length ? <button className="button danger small" type="button" onClick={async () => {
-            if (!window.confirm('Delete all saved scan history? This cannot be undone.')) return;
-            try { await deleteAll(); } catch { retry(); }
-          }}>Clear history</button> : null}
+          {data?.history.length ? <button className="button danger small" type="button" onClick={() => setConfirmClear(true)}>Clear history</button> : null}
           <Link href="/scan" className="button primary">New scan <Icon name="arrow" /></Link>
         </div>
       </div>
+      {confirmClear && (
+        <section className="glass-card history-clear-confirm" role="alertdialog" aria-labelledby="history-clear-title" aria-describedby="history-clear-copy">
+          <h2 id="history-clear-title">Delete all saved scan history?</h2>
+          <p id="history-clear-copy">This permanently removes every saved scan from your account.</p>
+          <div className="button-row">
+            <button className="button danger" type="button" onClick={() => void clearAll()}>Confirm delete history</button>
+            <button className="button secondary" type="button" onClick={() => setConfirmClear(false)}>Keep my history</button>
+          </div>
+        </section>
+      )}
       <div className="filters">
         <label htmlFor="status-filter">
           Assessment

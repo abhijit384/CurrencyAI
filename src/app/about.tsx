@@ -1,4 +1,5 @@
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet } from 'react-native';
+import { LocalizedText as Text } from '@/i18n/LocalizedText';
 import { GlassPanel, Screen } from '@/components/ui';
 import { VISUAL_ASSISTANCE_DISCLAIMER } from '@/constants/recognition';
 import { colors, spacing } from '@/theme';

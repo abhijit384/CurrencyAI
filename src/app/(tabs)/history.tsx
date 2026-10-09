@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
+import { LocalizedText as Text } from '@/i18n/LocalizedText';
 import { apiRequest } from '@/api/client';
 import { DepthButton, GlassPanel, Screen } from '@/components/ui';
 import { useScreenVoice } from '@/accessibility/VoiceGuidanceProvider';
@@ -13,6 +14,8 @@ import {
 } from '@/accessibility/historyLabel';
 import { palette, spacing } from '@/theme';
 import { useSettings } from '@/contexts/SettingsContext';
+import { registerVoiceActionHandler } from '@/accessibility/voiceCommandActions';
+import type { VoiceAction } from '@/accessibility/voiceCommands';
 
 export default function History() {
   const voice = useScreenVoice('history', voiceStrings.history);
@@ -25,6 +28,26 @@ export default function History() {
   const [error, setError] = useState('');
   const [actionMessage, setActionMessage] = useState('');
   const [refresh, setRefresh] = useState(0);
+  const deleteHistory = useCallback(async () => {
+    if (deleting || items.length === 0) return;
+    setDeleting(true);
+    setError('');
+    setActionMessage('');
+    try {
+      await apiRequest<{ deletedCount: number }>('/history', { method: 'DELETE' });
+      setItems([]);
+      setConfirmDelete(false);
+      setActionMessage('Your saved scan history was deleted.');
+      voice.speak('HISTORY_DELETED', 'Your saved scan history was deleted.', 'INFORMATION', 'STATUS');
+    } catch {
+      const message = 'Unable to delete scan history. Please try again.';
+      setError(message);
+      setConfirmDelete(false);
+      voice.error(message);
+    } finally {
+      setDeleting(false);
+    }
+  }, [deleting, items.length, voice]);
   useFocusEffect(
     useCallback(() => {
       if (!voice.active) return;
@@ -50,27 +73,33 @@ export default function History() {
       return () => controller.abort();
     }, [voice, refresh]),
   );
-
-  const deleteHistory = async () => {
-    if (deleting || items.length === 0) return;
-    setDeleting(true);
-    setError('');
-    setActionMessage('');
-    try {
-      await apiRequest<{ deletedCount: number }>('/history', { method: 'DELETE' });
-      setItems([]);
-      setConfirmDelete(false);
-      setActionMessage('Your saved scan history was deleted.');
-      voice.speak('HISTORY_DELETED', 'Your saved scan history was deleted.', 'INFORMATION', 'STATUS');
-    } catch {
-      const message = 'Unable to delete scan history. Please try again.';
-      setError(message);
-      setConfirmDelete(false);
-      voice.error(message);
-    } finally {
-      setDeleting(false);
-    }
-  };
+  useFocusEffect(
+    useCallback(
+      () => registerVoiceActionHandler((action: VoiceAction) => {
+        if (action === 'refresh-history') {
+          setRefresh((value) => value + 1);
+          return 'Refreshing scan history.';
+        }
+        if (action === 'request-delete-history') {
+          if (items.length === 0) return 'There are no saved scans to delete.';
+          setActionMessage('');
+          setConfirmDelete(true);
+          return 'Delete confirmation opened. Say confirm delete all scans to permanently delete history, or keep my history to cancel.';
+        }
+        if (action === 'confirm-delete-history') {
+          if (!confirmDelete) return 'Open delete scan history first. No scans were deleted.';
+          void deleteHistory();
+          return 'Deleting all saved scan history.';
+        }
+        if (action === 'cancel-delete-history') {
+          setConfirmDelete(false);
+          return 'Keeping your scan history.';
+        }
+        return null;
+      }),
+      [items.length, confirmDelete, deleteHistory],
+    ),
+  );
 
   return (
     <Screen>

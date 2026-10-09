@@ -1,7 +1,7 @@
 'use client';
 import { usePreferences, type Preferences } from '@/hooks/usePreferences';
 import { useWebVoice } from '@/components/WebVoiceGuidanceProvider';
-const settings: { key: Exclude<keyof Preferences, 'voiceConsent'>; title: string; copy: string }[] = [
+const settings: { key: Exclude<keyof Preferences, 'voiceConsent' | 'language'>; title: string; copy: string }[] = [
   {
     key: 'voice',
     title: 'Voice Guidance',
@@ -46,6 +46,25 @@ export function AccessibilitySettings() {
         </p>
       </div>
       <section className="glass-card">
+        <div className="settings-row">
+          <div>
+            <h2 id="language-label" style={{ fontSize: '1.1rem' }}>Language / भाषा / ভাষা</h2>
+            <p id="language-help">Choose the website text, voice, and microphone recognition language.</p>
+          </div>
+          <label className="language-select-label" htmlFor="website-language">Website language</label>
+          <select
+            id="website-language"
+            aria-labelledby="language-label"
+            aria-describedby="language-help"
+            className="language-select"
+            value={preferences.language}
+            onChange={(event) => update({ language: event.target.value as Preferences['language'] })}
+          >
+            <option value="en">English</option>
+            <option value="hi">हिन्दी · Hindi</option>
+            <option value="bn">বাংলা · Bengali</option>
+          </select>
+        </div>
         {settings.map((setting) => (
           <div className="settings-row" key={setting.key}>
             <div>

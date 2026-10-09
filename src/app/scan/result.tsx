@@ -1,7 +1,8 @@
 import { isSpecimenDecision } from '@/security/SpecimenDecision';
 import { voiceRouter as router } from '@/accessibility/voiceNavigation';
-import { useEffect, useRef, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { Image, Pressable, ScrollView, StyleSheet, Text as NativeText, View } from 'react-native';
+import { LocalizedText as Text } from '@/i18n/LocalizedText';
 import { haptics } from '@/accessibility/haptics';
 import { useScreenVoice } from '@/accessibility/VoiceGuidanceProvider';
 import { DepthButton, Screen } from '@/components/ui';
@@ -109,7 +110,7 @@ function ScanResult() {
     state.scanId ?? undefined,
     priority,
   );
-  const resultRef = useRef<Text>(null);
+  const resultRef = useRef<ComponentRef<typeof NativeText>>(null);
   const feedbackOwner = useRef<string | null>(null);
   useEffect(() => {
     if (!decision || !voice.active || feedbackOwner.current === voice.owner?.id) return;

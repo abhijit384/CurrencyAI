@@ -9,12 +9,13 @@ export const supportRoutes = Router();
 supportRoutes.post('/assistant/chat', authRateLimit(12, 10 * 60 * 1000), async (req, res, next) => {
   try {
     const input = z.strictObject({
+      language: z.enum(['en', 'hi', 'bn']).optional().default('en'),
       messages: z.array(z.strictObject({
         role: z.enum(['user', 'assistant']),
         content: z.string().trim().min(1).max(1200),
       })).min(1).max(10),
     }).parse(req.body);
-    const answer = await answerCustomerCare(input.messages);
+    const answer = await answerCustomerCare(input.messages, input.language);
     if (!answer) return res.status(503).json({ code: 'AI_UNAVAILABLE' });
     return res.json(answer);
   } catch (error) {

@@ -1,4 +1,5 @@
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import { StyleSheet, Switch, View } from 'react-native';
+import { LocalizedText as Text } from '@/i18n/LocalizedText';
 import { DepthButton, GlassPanel } from '@/components/ui';
 import { useSettings, type AppSettings } from '@/contexts/SettingsContext';
 import { useScreenVoice } from './VoiceGuidanceProvider';

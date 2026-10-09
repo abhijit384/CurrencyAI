@@ -1,4 +1,5 @@
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { LocalizedText as Text } from '@/i18n/LocalizedText';
 import { voiceRouter as router } from '@/accessibility/voiceNavigation';
 import { useScreenVoice } from '@/accessibility/VoiceGuidanceProvider';
 import { voiceStrings } from '@/accessibility/voiceStrings';

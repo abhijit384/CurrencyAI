@@ -6,6 +6,7 @@ import type { User } from '@/lib/contracts';
 import { missingProfileFields } from '@/lib/profileCompletion';
 import { usePreferences } from '@/hooks/usePreferences';
 import { WebVoiceGuidanceProvider } from './WebVoiceGuidanceProvider';
+import { WebsiteLanguageBridge } from './WebsiteLanguageBridge';
 const Context = createContext<{
   user: User | null;
   loading: boolean;
@@ -60,6 +61,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   }, []);
   return (
     <Context value={{ user, loading, refresh }}>
+      <WebsiteLanguageBridge />
       <WebVoiceGuidanceProvider user={user} authReady={!loading}>
         <ProfileCompletionGate>{children}</ProfileCompletionGate>
       </WebVoiceGuidanceProvider>

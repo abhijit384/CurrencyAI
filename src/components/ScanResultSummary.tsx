@@ -1,6 +1,7 @@
 import { isSpecimenDecision } from '@/security/SpecimenDecision';
-import { useEffect, type Ref } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useEffect, type ComponentRef, type Ref } from 'react';
+import { StyleSheet, Text as NativeText, View } from 'react-native';
+import { LocalizedText as Text } from '@/i18n/LocalizedText';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { ResultRevealCard, StatusPill } from '@/components/ui';
 import { resultReasons } from '@/components/resultCopy';
@@ -19,7 +20,7 @@ export function ScanResultSummary({
   decision: RecognitionDecision;
   announcement: string;
   failureMessage: string;
-  resultRef?: Ref<Text>;
+  resultRef?: Ref<ComponentRef<typeof NativeText>>;
   largeText?: boolean;
 }) {
   const { theme, settings } = useSettings();

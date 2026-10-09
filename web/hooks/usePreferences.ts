@@ -4,6 +4,7 @@ import { z } from 'zod';
 const schema = z.object({
   voice: z.boolean(),
   voiceConsent: z.enum(['pending', 'enabled', 'disabled']),
+  language: z.enum(['en', 'hi', 'bn']),
   reduceMotion: z.boolean(),
   contrast: z.boolean(),
   largeText: z.boolean(),
@@ -13,6 +14,7 @@ export type Preferences = z.infer<typeof schema>;
 export const defaults: Preferences = {
   voice: false,
   voiceConsent: 'pending',
+  language: 'en',
   reduceMotion: false,
   contrast: false,
   largeText: false,

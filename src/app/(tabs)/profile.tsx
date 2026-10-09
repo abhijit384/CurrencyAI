@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { LocalizedText as Text } from '@/i18n/LocalizedText';
 import { DepthButton, GlassPanel, Screen } from '@/components/ui';
 import { AuthField } from '@/components/auth/AuthUI';
 import { useAuth } from '@/contexts/AuthContext';

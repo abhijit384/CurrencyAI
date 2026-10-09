@@ -4,13 +4,13 @@ import { type PropsWithChildren, useEffect } from 'react';
 import {
   Pressable,
   StyleSheet,
-  Text,
   View,
   type StyleProp,
   type PressableProps,
   type ViewProps,
   type ViewStyle,
 } from 'react-native';
+import { LocalizedText as Text } from '@/i18n/LocalizedText';
 import Animated, {
   Easing,
   useAnimatedStyle,

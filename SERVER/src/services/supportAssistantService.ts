@@ -32,12 +32,12 @@ function redactObviousSecrets(value: string) {
 }
 
 /** Uses the existing Gemini → Groq → OpenRouter provider chain with a support-only strict schema. */
-export async function answerCustomerCare(messages: SupportMessage[]): Promise<SupportAnswer | null> {
+export async function answerCustomerCare(messages: SupportMessage[], language: 'en' | 'hi' | 'bn' = 'en'): Promise<SupportAnswer | null> {
   const conversation = messages.map(({ role, content }) => ({ role, content: redactObviousSecrets(content) }));
   const lastUserQuestion = [...conversation].reverse().find((message) => message.role === 'user')?.content ?? '';
   const output = await new AIProviderManager().requestStructuredEvidence(
     {
-      prompt: supportPrompt,
+      prompt: `${supportPrompt}\n\nReply language: ${language === 'hi' ? 'Hindi in Devanagari script' : language === 'bn' ? 'Bengali in Bengali script' : 'English'}. Write both the user-facing answer and any ticket summary in that language. Keep schema field names and category values unchanged.`,
       context: { conversation },
       images: [],
       responseJsonSchema: z.toJSONSchema(supportAnswerSchema, { unrepresentable: 'any' }),

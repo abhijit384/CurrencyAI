@@ -7,6 +7,7 @@ import { voiceGuidance } from './VoiceAssistantService';
 import { voiceStrings } from './voiceStrings';
 import type { VoiceMessage } from './VoiceGuidanceManager';
 import { greeting } from './greeting';
+import { localizeNarration } from '@/i18n/narration';
 const greetedAccounts = new Set<string>();
 
 const introduction: VoiceMessage = {
@@ -59,7 +60,7 @@ export function useHomeVoice() {
     const needsGreeting = Boolean(user && !greetedAccounts.has(user.id));
     const homeIntroduction = {
       ...introduction,
-      text: needsGreeting ? `${greeting(user?.name)}. ${introduction.text}` : introduction.text,
+      text: localizeNarration(needsGreeting ? `${greeting(user?.name)}. ${introduction.text}` : introduction.text, settings.language),
     };
     const log = (action: string, voiceReady: boolean) => {
       if (__DEV__)
@@ -116,7 +117,7 @@ export function useHomeVoice() {
     ...voice,
     repeat: () => {
       silenceAutomaticIntro();
-      voice.repeat();
+      voiceGuidance.repeatCurrent();
     },
     stop: () => {
       silenceAutomaticIntro();

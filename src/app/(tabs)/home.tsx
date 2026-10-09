@@ -1,6 +1,7 @@
 import { voiceRouter as router } from '@/accessibility/voiceNavigation';
 import { useEffect } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { LocalizedText as Text } from '@/i18n/LocalizedText';
 import { CurrencyOrb, DepthButton, GlassPanel, Screen, VoiceWave } from '@/components/ui';
 import { useHomeVoice } from '@/accessibility/useHomeVoice';
 import { useAuth } from '@/contexts/AuthContext';

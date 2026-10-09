@@ -3,7 +3,8 @@ import { SettingsProvider, useSettings } from '@/contexts/SettingsContext';
 import { Stack, usePathname, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
+import { LocalizedText as Text } from '@/i18n/LocalizedText';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
@@ -12,8 +13,11 @@ import { palette } from '@/theme';
 import { checkApiHealth } from '@/api/client';
 import { VoiceConsentPrompt } from '@/accessibility/VoiceConsentPrompt';
 import { VoiceCommandButton } from '@/components/VoiceCommandButton';
+import { HandsFreeVoiceCommands } from '@/components/HandsFreeVoiceCommands';
 import { missingProfileFields } from '@/auth/profileCompletion';
 import { voiceRouter } from '@/accessibility/voiceNavigation';
+import { registerGlobalVoiceActionHandler } from '@/accessibility/voiceCommandActions';
+import type { VoiceAction } from '@/accessibility/voiceCommands';
 
 export default function RootLayout() {
   useEffect(() => {
@@ -46,8 +50,7 @@ function ThemedStatusBar() {
 }
 
 function AccessibleStack() {
-  const { settings } = useSettings();
-  const { theme } = useSettings();
+  const { settings, update, theme } = useSettings();
   const current = palette(theme);
   const { user, loading } = useAuth();
   const route = usePathname();
@@ -56,6 +59,22 @@ function AccessibleStack() {
   const awaitingOtp = route.endsWith('/auth/otp');
   const completingProfile = !loading && Boolean(user) && missingProfile.length > 0 && !awaitingOtp;
   const onProfileCompletionRoute = route.endsWith('/auth/complete-profile');
+  useEffect(() => registerGlobalVoiceActionHandler((action: VoiceAction) => {
+    if (action === 'enable-voice-guidance') {
+      update({ voiceGuidance: true });
+      return 'Voice guidance is on. Hands-free commands are starting.';
+    }
+    if (action === 'disable-voice-guidance') {
+      update({ voiceGuidance: false });
+      return 'Voice guidance and hands-free commands are off.';
+    }
+    if (action === 'set-language-english' || action === 'set-language-hindi' || action === 'set-language-bengali') {
+      const language = action === 'set-language-hindi' ? 'hi' : action === 'set-language-bengali' ? 'bn' : 'en';
+      update({ language });
+      return language === 'hi' ? 'भाषा हिंदी में बदल गई है।' : language === 'bn' ? 'ভাষা বাংলায় বদলে গেছে।' : 'Language changed to English.';
+    }
+    return null;
+  }), [update]);
   useEffect(() => {
     if (completingProfile && !onProfileCompletionRoute) {
       voiceRouter.replace('/auth/complete-profile' as Href);
@@ -135,6 +154,10 @@ function AccessibleStack() {
       </View>
     )}
     <VoiceConsentPrompt route={route} />
+    <HandsFreeVoiceCommands
+      enabled={settings.voiceGuidance && Boolean(user) && !loading && !completingProfile && !awaitingOtp}
+      language={settings.language}
+    />
     </>
   );
 }

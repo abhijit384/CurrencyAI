@@ -1,4 +1,6 @@
-export type VoiceStatus = 'ready' | 'starting' | 'awaiting-interaction' | 'unavailable';
+import { localizedGuidance, type AppLanguage, localizeWebText } from './localization';
+
+export type VoiceStatus = 'ready' | 'speaking' | 'starting' | 'awaiting-interaction' | 'unavailable';
 type Guidance = { text: string; key: string; route: string; manual: boolean; greetingId?: string };
 export const screenGuidance: Record<string, string> = {
   '/': 'Welcome to CurrencyAI, your accessible Indian currency assistant. You can scan one banknote, check a previous result, change your accessibility preferences, or learn how CurrencyAI works. Select Scan a Note to begin. The automated visual assessment is not a guarantee of authenticity.',
@@ -63,7 +65,18 @@ export class WebVoiceManager {
   private started = false;
   private starting = false;
   private blocked = false;
+  private language: AppLanguage = 'en';
   constructor(private readonly notify: (status: VoiceStatus) => void = () => {}) {}
+  setLanguage(language: AppLanguage) {
+    if (this.language === language) return;
+    const previous = this.current;
+    this.language = language;
+    if (previous) this.speak(localizeWebText(previous.text, language), `language:${previous.key}:${language}`, true);
+    else if (this.route) this.announceScreen(this.route);
+  }
+  repeatCurrent() {
+    if (this.current) this.speak(this.current.text, `repeat:${Date.now()}`, true, this.route);
+  }
   private supported() {
     return (
       typeof window !== 'undefined' &&
@@ -107,7 +120,7 @@ export class WebVoiceManager {
       this.seen.clear();
       this.route = route;
     }
-    const text = screenGuidance[route];
+    const text = localizedGuidance[this.language]?.[route] ?? localizeWebText(screenGuidance[route] ?? '', this.language);
     const greet = (route === '/' || route === '/dashboard') && this.greeting && !this.greeted.has(this.greeting.id) ? this.greeting : null;
     if (text) {
       this.speak(greet ? greet.text + '. ' + text : text, 'screen:' + route);
@@ -172,11 +185,11 @@ export class WebVoiceManager {
     };
     try {
       const voices = window.speechSynthesis.getVoices();
+      const languageBase = this.language === 'hi' ? 'hi' : this.language === 'bn' ? 'bn' : 'en';
+      const preferredLocale = this.language === 'hi' ? 'hi-in' : this.language === 'bn' ? 'bn-in' : 'en-in';
       const voice =
-        voices.find((v) => v.lang.toLowerCase() === 'en-in') ??
-        voices.find((v) => v.lang.toLowerCase() === 'en-gb') ??
-        voices.find((v) => v.lang.toLowerCase() === 'en-us') ??
-        voices.find((v) => /^en([-_]|$)/i.test(v.lang)) ??
+        voices.find((v) => v.lang.toLowerCase() === preferredLocale) ??
+        voices.find((v) => v.lang.toLowerCase().startsWith(languageBase)) ??
         null;
       const chunks = speechChunks(guidance.text);
       let chunkIndex = 0;
@@ -186,7 +199,7 @@ export class WebVoiceManager {
         this.utterance = utterance; // Keep each utterance alive until its chunk ends.
         this.starting = true;
         utterance.voice = voice;
-        utterance.lang = voice?.lang ?? 'en-IN';
+        utterance.lang = voice?.lang ?? (this.language === 'hi' ? 'hi-IN' : this.language === 'bn' ? 'bn-IN' : 'en-IN');
         utterance.rate = 0.95;
         utterance.onstart = () => {
           if (!active()) return;
@@ -196,7 +209,7 @@ export class WebVoiceManager {
           // Mark the personal greeting when it begins so a route change cannot
           // replay it while the remaining long guidance continues in chunks.
           if (guidance.greetingId) this.greeted.add(guidance.greetingId);
-          this.notify('ready');
+          this.notify('speaking');
         };
         utterance.onend = () => {
           if (!active()) return;
@@ -206,6 +219,7 @@ export class WebVoiceManager {
             this.seen.add(guidance.key);
             if (guidance.greetingId) this.greeted.add(guidance.greetingId);
             this.utterance = null;
+            this.notify('ready');
             return;
           }
           setTimeout(speakNext, 80);

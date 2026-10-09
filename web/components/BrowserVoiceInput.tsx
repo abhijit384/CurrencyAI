@@ -1,5 +1,7 @@
 'use client';
 import { useEffect, useId, useRef, useState } from 'react';
+import type { AppLanguage } from '@/lib/localization';
+import { useWebVoice } from '@/components/WebVoiceGuidanceProvider';
 
 type SpeechResult = { transcript: string };
 type SpeechEvent = { resultIndex: number; results: ArrayLike<ArrayLike<SpeechResult> & { isFinal: boolean }> };
@@ -26,11 +28,13 @@ export function BrowserVoiceInput({
   label,
   accessibilityLabel,
   compact = false,
+  language = 'en',
   onTranscript,
 }: {
   label: string;
   accessibilityLabel?: string;
   compact?: boolean;
+  language?: AppLanguage;
   onTranscript: (transcript: string) => string | void;
 }) {
   const [listening, setListening] = useState(false);
@@ -40,12 +44,16 @@ export function BrowserVoiceInput({
   const finalReceived = useRef(false);
   const errorReceived = useRef(false);
   const callback = useRef(onTranscript);
+  const { speak } = useWebVoice();
 
   useEffect(() => {
     callback.current = onTranscript;
   }, [onTranscript]);
 
-  useEffect(() => () => recognition.current?.abort(), []);
+  useEffect(() => () => {
+    recognition.current?.abort();
+    window.dispatchEvent(new CustomEvent('currencyai:manual-voice', { detail: { active: false } }));
+  }, []);
 
   function toggle() {
     if (recognition.current) {
@@ -63,12 +71,13 @@ export function BrowserVoiceInput({
       recognition.current = instance;
       finalReceived.current = false;
       errorReceived.current = false;
-      instance.lang = 'en-IN';
+      instance.lang = language === 'hi' ? 'hi-IN' : language === 'bn' ? 'bn-IN' : 'en-IN';
       instance.continuous = false;
       instance.interimResults = true;
       instance.maxAlternatives = 1;
       setStatus('Listening. Speak now.');
       setListening(true);
+      window.dispatchEvent(new CustomEvent('currencyai:manual-voice', { detail: { active: true } }));
       instance.onresult = (event) => {
         let finalText = '';
         let interimText = '';
@@ -81,13 +90,17 @@ export function BrowserVoiceInput({
         if (interimText) setStatus(`Hearing: ${interimText}`);
         if (finalText) {
           finalReceived.current = true;
-          setStatus(callback.current(finalText) || 'Voice input added. Review it before continuing.');
+          const response = callback.current(finalText) || 'Voice input added. Review it before continuing.';
+          setStatus(response);
+          window.dispatchEvent(new CustomEvent('currencyai:manual-voice', { detail: { active: false } }));
+          speak(response, `manual-voice-input-${Date.now()}`);
         }
       };
       instance.onerror = (event) => {
         errorReceived.current = true;
         setListening(false);
         recognition.current = null;
+        window.dispatchEvent(new CustomEvent('currencyai:manual-voice', { detail: { active: false } }));
         setStatus(event.error === 'not-allowed'
           ? 'Microphone access was not allowed. Allow it in browser settings to use voice input.'
           : 'Voice input did not finish. Tap to try again or type instead.');
@@ -95,6 +108,7 @@ export function BrowserVoiceInput({
       instance.onend = () => {
         setListening(false);
         recognition.current = null;
+        window.dispatchEvent(new CustomEvent('currencyai:manual-voice', { detail: { active: false } }));
         if (!finalReceived.current && !errorReceived.current) setStatus('No speech was detected. Tap to try again or type instead.');
       };
       instance.start();
@@ -102,6 +116,7 @@ export function BrowserVoiceInput({
       recognition.current = null;
       setListening(false);
       setStatus('Voice input could not start. Allow microphone access or type instead.');
+      window.dispatchEvent(new CustomEvent('currencyai:manual-voice', { detail: { active: false } }));
     }
   }
 

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { LocalizedText as Text } from '@/i18n/LocalizedText';
 import Constants from 'expo-constants';
 import * as WebBrowser from 'expo-web-browser';
 import { voiceRouter as router } from '@/accessibility/voiceNavigation';

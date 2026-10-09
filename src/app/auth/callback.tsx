@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Text } from 'react-native';
+import { ActivityIndicator } from 'react-native';
+import { LocalizedText as Text } from '@/i18n/LocalizedText';
 import { useLocalSearchParams } from 'expo-router';
 import { voiceRouter as router } from '@/accessibility/voiceNavigation';
 import { Screen } from '@/components/ui';
