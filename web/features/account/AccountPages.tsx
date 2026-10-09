@@ -400,6 +400,11 @@ export function Settings() {
             ['Your profile', 'View your verified CurrencyAI account.', '/profile'],
             ['Password', 'Recover access with an email verification code.', '/forgot-password'],
             ['Privacy', 'Understand how account and scan information is used.', '/privacy'],
+            [
+              'Help & Support',
+              'Chat with CurrencyAI first, then review an AI-prepared support case if needed.',
+              '/customer-care',
+            ],
           ].map(([title, copy, href]) => (
             <section className="glass-card" key={title}>
               <h2>{title}</h2>

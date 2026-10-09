@@ -42,7 +42,7 @@ function ScannerContent() {
   return <><div className="content-page page-width" inert={phase === 'analyzing'}><div className="page-title"><p className="eyebrow">CURRENCYAI / WEB SCANNER</p><h1>One note.<br/>A clearer result.</h1><p>Keep the whole note in view with even light and no glare.</p></div>
     {offline&&<p className="offline-banner" role="status">CurrencyAI Web needs an internet connection for analysis.</p>}
     <div className="scanner-layout"><section className="scanner-panel"><h2>Capture or upload</h2><p>Use your camera, image or a single-page PDF.</p>
-      {camera?<CameraCapture onCapture={file=>void choose(file,true)} onCancel={()=>setCamera(false)} onReady={announceCameraReady} onFallbackPhoto={()=>photoInput.current?.click()}/>:<>
+      {camera?<CameraCapture onCapture={file=>void choose(file,true)} onCancel={()=>setCamera(false)} onReady={announceCameraReady}/>:<>
         <div className={`scan-area${phase === 'analyzing' ? ' is-analyzing' : ''}`}>
           {front ? (
             <div className="scan-image-wrap">

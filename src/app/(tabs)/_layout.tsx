@@ -1,6 +1,6 @@
 import { SymbolView, type AndroidSymbol } from 'expo-symbols';
 import { Tabs } from 'expo-router';
-import { StyleSheet, type ColorValue } from 'react-native';
+import { StyleSheet, View, type ColorValue } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { palette } from '@/theme';
 import { voiceGuidance } from '@/accessibility/VoiceAssistantService';
@@ -12,10 +12,30 @@ type TabIconProps = {
 };
 
 function tabIcon({ android, ios }: TabIconProps) {
-  return function TabIcon({ color, size }: { color: ColorValue; size: number }) {
-    return <SymbolView name={{ android, ios }} size={size} tintColor={color} />;
+  return function TabIcon({ color, size, focused }: { color: ColorValue; size: number; focused: boolean }) {
+    return (
+      <View style={[styles.tabIconShell, focused && styles.tabIconShellActive]}>
+        <SymbolView name={{ android, ios }} size={size} tintColor={color} />
+      </View>
+    );
   };
 }
+
+const styles = StyleSheet.create({
+  tabIconShell: {
+    width: 38,
+    height: 34,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.055)',
+  },
+  tabIconShellActive: {
+    backgroundColor: 'rgba(48,217,139,0.14)',
+    borderColor: 'rgba(87,231,164,0.3)',
+  },
+});
 
 export default function TabsLayout() {
   const { theme } = useSettings();

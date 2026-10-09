@@ -4113,6 +4113,38 @@ html[data-motion='reduce'] .customer-care-orb { animation:none; transform:none; 
 @media(max-width:700px) { .customer-care-hero { grid-template-columns:1fr; } .customer-care-orb { width:118px; } .customer-care-section-heading { align-items:stretch; flex-direction:column; } .customer-care-search { flex-basis:auto; } .customer-care-ticket { grid-template-columns:1fr; } .customer-care-ticket-copy { position:static; } }
 @media(max-width:480px) { .customer-care-form-grid { grid-template-columns:1fr; } .customer-care-faq summary { padding:17px; } .customer-care-faq > p { padding:0 17px 19px; } }
 
+/* Portrait mobile capture stays upright and keeps the whole camera frame. */
+.camera-stage { aspect-ratio: 16 / 9; }
+.camera-stage video { display: block; object-fit: contain; }
+.camera-stage.is-portrait { aspect-ratio: 3 / 4; }
+.camera-stage.is-portrait .note-frame { width: 88%; }
+.camera-capture-slot { display: grid; justify-items: center; gap: 7px; padding: 14px 0 5px; }
+.camera-capture-control {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  padding: 0;
+  border: 1px solid rgba(225,255,238,.75);
+  border-radius: 50%;
+  color: #063322;
+  background: linear-gradient(145deg, rgba(240,255,247,.98), rgba(66,218,157,.96) 52%, rgba(11,123,82,.98));
+  box-shadow: inset 0 2px 3px rgba(255,255,255,.7), 0 7px 20px rgba(42,207,140,.32);
+  cursor: pointer;
+  transition: transform .18s ease, box-shadow .18s ease, opacity .18s ease;
+}
+.camera-capture-control svg { width: 25px; height: 25px; stroke: currentColor; stroke-width: 1.8; }
+.camera-capture-control:hover:not(:disabled) { transform: translateY(-2px) scale(1.04); box-shadow: inset 0 2px 3px rgba(255,255,255,.75), 0 10px 24px rgba(42,207,140,.4); }
+.camera-capture-control:active:not(:disabled) { transform: scale(.95); }
+.camera-capture-control:disabled { cursor: wait; opacity: .55; }
+.camera-capture-caption { color: var(--muted); font-size: .82rem; }
+.camera-scanner:fullscreen .camera-capture-slot { padding-top: 9px; }
+@media (max-width:580px) {
+  .camera-stage.is-portrait { aspect-ratio: 3 / 4; }
+  .camera-scanner .button-row { justify-content: center; }
+}
+@media (prefers-reduced-motion:reduce) { .camera-capture-control { transition:none; } }
+
 .customer-chat { display:grid; gap:20px; padding:clamp(20px,4vw,40px); }
 .customer-chat-head { display:flex; align-items:center; justify-content:space-between; gap:16px; padding-bottom:18px; border-bottom:1px solid var(--line); }
 .customer-chat-head h2 { margin:6px 0 0; font-size:clamp(1.5rem,3vw,2.2rem); }

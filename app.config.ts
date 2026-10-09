@@ -5,7 +5,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   name: 'CurrencyAI',
   slug: 'currencyai',
   owner: 'abhijit4141s-team',
-  version: '2.0.1',
+  version: '2.0.2',
   orientation: 'portrait',
   scheme: 'currencyai',
   userInterfaceStyle: 'automatic',
@@ -27,7 +27,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: 'com.currencyai.mobile',
-    versionCode: 8,
+    versionCode: 9,
     adaptiveIcon: {
       foregroundImage: './assets/images/android-icon-foreground.png',
       backgroundColor: '#07110D',

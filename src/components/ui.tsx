@@ -148,13 +148,18 @@ export function DepthButton({
         {...props}
       >
         <LinearGradient
-          colors={theme === 'light' ? ['#20B87B', '#087B52'] : ['#31DF91', '#138A58']}
+          colors={theme === 'light' ? ['#DFFFF0', '#41CE99', '#0C7954'] : ['#9AF2C9', '#36C78B', '#13784F']}
           style={styles.buttonGradient}
         >
+          <LinearGradient
+            pointerEvents="none"
+            colors={['rgba(255,255,255,0.52)', 'rgba(255,255,255,0.13)', 'transparent']}
+            style={styles.buttonSheen}
+          />
           <Text
             style={[
               styles.buttonText,
-              { color: '#FFFFFF' },
+              { color: '#06291C' },
               settings.largeText && { fontSize: 20 },
             ]}
           >
@@ -335,29 +340,32 @@ const styles = StyleSheet.create({
     height: 1,
   },
   button: {
-    minHeight: 68,
-    borderRadius: radii.md,
+    minHeight: 58,
+    borderRadius: 20,
     overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(116,255,190,0.48)',
+    borderWidth: 1.2,
+    borderColor: 'rgba(222,255,238,0.55)',
     shadowColor: colors.emerald,
-    shadowOpacity: 0.26,
-    shadowRadius: 22,
-    shadowOffset: { width: 0, height: 9 },
-    elevation: 9,
+    shadowOpacity: 0.2,
+    shadowRadius: 17,
+    shadowOffset: { width: 0, height: 7 },
+    elevation: 7,
   },
   buttonGradient: {
-    minHeight: 68,
+    minHeight: 58,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
+    paddingVertical: 10,
+    position: 'relative',
   },
+  buttonSheen: { position: 'absolute', top: 0, left: 0, right: 0, bottom: '48%' },
   buttonText: {
-    color: '#02180D',
-    fontSize: 18,
-    fontWeight: '900',
-    letterSpacing: 0.9,
+    color: '#06291C',
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '800',
+    letterSpacing: 0.2,
     textAlign: 'center',
   },
   buttonPressed: { transform: [{ translateY: 2 }, { scale: 0.985 }], opacity: 0.92 },

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { apiRequest } from '@/api/client';
 import { RepeatInstruction } from '@/accessibility/VoiceControls';
@@ -27,6 +27,7 @@ export default function CustomerCare() {
   const { theme, settings } = useSettings();
   const current = palette(theme);
   const voice = useScreenVoice('customer-care', voiceStrings.customerCare);
+  const chatScroll = useRef<ScrollView>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [question, setQuestion] = useState('');
   const [busy, setBusy] = useState(false);
@@ -37,6 +38,13 @@ export default function CustomerCare() {
   const [caseId, setCaseId] = useState('');
   const [contactName, setContactName] = useState('');
   const [contactEmail, setContactEmail] = useState('');
+  const canCreateTicket = Boolean(user) || (contactName.trim().length >= 2 && contactEmail.includes('@'));
+
+  useEffect(() => {
+    if (messages.length === 0) return;
+    const frame = requestAnimationFrame(() => chatScroll.current?.scrollToEnd({ animated: true }));
+    return () => cancelAnimationFrame(frame);
+  }, [messages.length]);
 
   const ask = async (value: string) => {
     const content = value.trim();
@@ -116,7 +124,7 @@ export default function CustomerCare() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={chatScroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.heading}>
           <Text style={[styles.eyebrow, { color: current.gold }]}>CURRENCYAI / CUSTOMER CARE</Text>
           <Text accessibilityRole="header" style={[styles.title, { color: current.text }]}>Ask CurrencyAI.</Text>
@@ -131,12 +139,12 @@ export default function CustomerCare() {
           <View accessibilityRole="list" style={styles.messages}>
             <View style={styles.assistantRow}>
               <View style={[styles.avatar, { backgroundColor: current.emerald }]}><Text style={styles.avatarText}>C</Text></View>
-              <Text style={[styles.bubble, styles.assistantBubble, { color: current.text, borderColor: current.border, backgroundColor: theme === 'light' ? '#F3F7F3' : 'rgba(3,12,8,0.55)' }]}>Hello{user?.name ? ` ${user.name.trim().split(/\s+/)[0]}` : ''}. I can help with CurrencyAI accounts, scans, accessibility and privacy. Don’t send passwords or verification codes.</Text>
+              <Text selectable textBreakStrategy="highQuality" android_hyphenationFrequency="full" style={[styles.bubble, styles.assistantBubble, { color: current.text, borderColor: current.border, backgroundColor: theme === 'light' ? '#F3F7F3' : 'rgba(3,12,8,0.55)' }]}>Hello{user?.name ? ` ${user.name.trim().split(/\s+/)[0]}` : ''}. I can help with CurrencyAI accounts, scans, accessibility and privacy. Don’t send passwords or verification codes.</Text>
             </View>
             {messages.map((message, index) => (
               <View key={`${index}-${message.role}`} style={message.role === 'user' ? styles.userRow : styles.assistantRow} accessibilityRole="text">
                 {message.role === 'assistant' && <View style={[styles.avatar, { backgroundColor: current.emerald }]}><Text style={styles.avatarText}>C</Text></View>}
-                <Text selectable style={[styles.bubble, message.role === 'user' ? styles.userBubble : styles.assistantBubble, { color: current.text, borderColor: current.border, backgroundColor: message.role === 'user' ? (theme === 'light' ? '#E4F6EE' : 'rgba(48,217,139,0.12)') : (theme === 'light' ? '#F3F7F3' : 'rgba(3,12,8,0.55)') }]}>{message.content}</Text>
+                <Text selectable textBreakStrategy="highQuality" android_hyphenationFrequency="full" style={[styles.bubble, message.role === 'user' ? styles.userBubble : styles.assistantBubble, { color: current.text, borderColor: current.border, backgroundColor: message.role === 'user' ? (theme === 'light' ? '#E4F6EE' : 'rgba(48,217,139,0.12)') : (theme === 'light' ? '#F3F7F3' : 'rgba(3,12,8,0.55)') }]}>{message.content}</Text>
               </View>
             ))}
             {busy && <Text accessibilityLiveRegion="polite" style={[styles.body, { color: current.textMuted }]}>CurrencyAI is thinking…</Text>}
@@ -171,7 +179,7 @@ export default function CustomerCare() {
             <TextInput accessibilityLabel="Reply email" autoComplete="email" keyboardType="email-address" autoCapitalize="none" value={contactEmail} onChangeText={setContactEmail} maxLength={254} placeholder="Reply email" placeholderTextColor={current.textMuted} style={fieldStyle} />
           </>}
           {user && <Text style={[styles.body, { color: current.textMuted }]}>We’ll reply to {user.email}.</Text>}
-          <DepthButton disabled={ticketBusy || contactName.trim().length < 2 || !contactEmail.includes('@')} accessibilityState={{ disabled: ticketBusy, busy: ticketBusy }} onPress={() => void createTicket()}>{ticketBusy ? 'Creating case…' : 'Create support case'}</DepthButton>
+          <DepthButton disabled={ticketBusy || !canCreateTicket} accessibilityState={{ disabled: ticketBusy || !canCreateTicket, busy: ticketBusy }} onPress={() => void createTicket()}>{ticketBusy ? 'Creating case…' : 'Create support case'}</DepthButton>
           <DepthButton disabled={ticketBusy} onPress={() => setTicket(null)}>Keep chatting</DepthButton>
           <Text style={[styles.disclaimer, { color: current.textMuted }]}>Review the assistant’s summary before sending it to customer care.</Text>
           {!!ticketError && <Text accessibilityRole="alert" style={[styles.feedback, { color: current.danger }]}>{ticketError}</Text>}
@@ -192,16 +200,16 @@ const styles = StyleSheet.create({
   chatHeader: { gap: 5, paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#69857966' },
   status: { fontSize: 13, fontWeight: '700' },
   messages: { gap: 14 },
-  assistantRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 9 },
-  userRow: { flexDirection: 'row', justifyContent: 'flex-end' },
+  assistantRow: { width: '100%', flexDirection: 'row', alignItems: 'flex-start', gap: 9 },
+  userRow: { width: '100%', flexDirection: 'row', justifyContent: 'flex-end' },
   avatar: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   avatarText: { color: '#072019', fontWeight: '900' },
-  bubble: { maxWidth: '88%', borderWidth: 1, borderRadius: 17, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15, lineHeight: 23 },
-  assistantBubble: { borderBottomLeftRadius: 5, flexShrink: 1 },
+  bubble: { maxWidth: '90%', minWidth: 0, flexShrink: 1, flexWrap: 'wrap', borderWidth: 1, borderRadius: 17, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15, lineHeight: 23, includeFontPadding: false },
+  assistantBubble: { flex: 1, maxWidth: undefined, borderBottomLeftRadius: 5 },
   userBubble: { borderBottomRightRadius: 5 },
   body: { fontSize: 15, lineHeight: 23 },
   sectionTitle: { fontSize: 23, lineHeight: 29, fontWeight: '800' },
-  suggestions: { gap: 8 },
+  suggestions: { gap: 12 },
   input: { minHeight: 52, borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16 },
   largeInput: { fontSize: 19, lineHeight: 27 },
   composerInput: { minHeight: 78, textAlignVertical: 'top' },
