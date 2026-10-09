@@ -97,7 +97,7 @@ const challenge = z.object({
   resendAvailableInSeconds: z.number(),
 });
 const deleted = z.object({ deleted: z.boolean() });
-const supportTicketResult = z.object({ caseId: z.string().min(8), received: z.literal(true) });
+const supportTicketResult = z.object({ caseId: z.string().min(8), received: z.literal(true), customerConfirmationSent: z.boolean().optional() });
 const supportAnswer = z.object({
   answer: z.string(),
   resolved: z.boolean(),

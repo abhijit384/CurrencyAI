@@ -5,6 +5,7 @@ import { BlurView } from 'expo-blur';
 import { palette } from '@/theme';
 import { voiceGuidance } from '@/accessibility/VoiceAssistantService';
 import { useSettings } from '@/contexts/SettingsContext';
+import { VoiceCommandButton } from '@/components/VoiceCommandButton';
 
 type TabIconProps = {
   android: AndroidSymbol;
@@ -50,6 +51,7 @@ export default function TabsLayout() {
       screenOptions={{
         headerStyle: { backgroundColor: current.background },
         headerTintColor: current.text,
+        headerRight: () => <VoiceCommandButton />,
         tabBarStyle: {
           backgroundColor: 'transparent',
           borderTopWidth: 0,

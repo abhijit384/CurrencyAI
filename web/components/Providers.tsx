@@ -3,13 +3,23 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { usePathname, useRouter } from 'next/navigation';
 import { api } from '@/services/api';
 import type { User } from '@/lib/contracts';
+import { missingProfileFields } from '@/lib/profileCompletion';
 import { usePreferences } from '@/hooks/usePreferences';
 import { WebVoiceGuidanceProvider } from './WebVoiceGuidanceProvider';
 const Context = createContext<{
   user: User | null;
   loading: boolean;
-  refresh: () => Promise<void>;
-}>({ user: null, loading: true, refresh: async () => {} });
+  refresh: () => Promise<User | null>;
+}>({ user: null, loading: true, refresh: async () => null });
+const privateRoutes = new Set([
+  '/dashboard',
+  '/scan',
+  '/history',
+  '/profile',
+  '/settings',
+  '/settings/accessibility',
+  '/customer-care',
+]);
 export const useAuth = () => useContext(Context);
 export function Providers({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -19,8 +29,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
     try {
       const data = await api.me();
       setUser(data.user);
+      return data.user;
     } catch {
       setUser(null);
+      return null;
     } finally {
       setLoading(false);
     }
@@ -59,24 +71,20 @@ function ProfileCompletionGate({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
-  const missing = [
-    ...(!user?.phoneNumber ? ['phoneNumber'] : []),
-    ...(!user?.dateOfBirth ? ['dateOfBirth'] : []),
-  ];
+  const missing = missingProfileFields(user);
+  const missingProfileKey = missing.join(',');
+  const hasMissingProfileFields = missingProfileKey.length > 0;
   useEffect(() => {
     if (loading || !user) return;
-    if (missing.length && pathname !== '/complete-profile') {
-      const destinations = new Set(['/dashboard', '/scan', '/history', '/profile', '/settings/accessibility']);
-      const returnTo = destinations.has(pathname) ? pathname : '/dashboard';
-      const query = new URLSearchParams({ fields: missing.join(','), returnTo });
+    if (hasMissingProfileFields && pathname !== '/complete-profile') {
+      const returnTo = privateRoutes.has(pathname) ? pathname : '/dashboard';
+      const query = new URLSearchParams({ fields: missingProfileKey, returnTo });
       router.replace('/complete-profile?' + query.toString());
-    } else if (!missing.length && pathname === '/complete-profile') {
-      router.replace('/dashboard');
     }
-  }, [loading, user, pathname, router, missing.length, missing.join(',')]);
-  if (loading && pathname === '/complete-profile')
+  }, [loading, user, pathname, router, hasMissingProfileFields, missingProfileKey]);
+  if (loading && (pathname === '/complete-profile' || privateRoutes.has(pathname)))
     return <div className="content-page page-width" aria-live="polite">Loading your secure profile…</div>;
-  if (user && missing.length && pathname !== '/complete-profile')
+  if (user && hasMissingProfileFields && pathname !== '/complete-profile')
     return <div className="content-page page-width" aria-live="polite">Your profile needs one more step before CurrencyAI opens…</div>;
   return children;
 }

@@ -16,7 +16,8 @@ describe('result contracts', () => {
     (status) => {
       const value = resultSchema.parse({ ...result, status });
       expect(value.status).toBe(status);
-      expect(resultSpeech(value)).not.toContain('Visible layout matches');
+      if (status === 'REAL' || status === 'FAKE')
+        expect(resultSpeech(value)).toContain('Visible layout matches');
       expect(statusLabel(status)).toBe(status.replaceAll('_', ' '));
     },
   );

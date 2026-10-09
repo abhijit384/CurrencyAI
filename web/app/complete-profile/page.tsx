@@ -1,11 +1,20 @@
 'use client';
-import { Suspense, useState, type FormEvent } from 'react';
+import { Suspense, useEffect, useState, type FormEvent } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { api, ApiError } from '@/services/api';
 import { useAuth } from '@/components/Providers';
 import { Loading } from '@/components/States';
+import { missingProfileFields } from '@/lib/profileCompletion';
 
-const destinations = new Set(['/dashboard', '/scan', '/history', '/profile', '/settings/accessibility']);
+const destinations = new Set([
+  '/dashboard',
+  '/scan',
+  '/history',
+  '/profile',
+  '/settings',
+  '/settings/accessibility',
+  '/customer-care',
+]);
 const fieldsFrom = (value: string | null) => {
   const fields = value?.split(',').filter((field) => field === 'phoneNumber' || field === 'dateOfBirth') ?? [];
   return fields.length ? [...new Set(fields)] : ['phoneNumber', 'dateOfBirth'];
@@ -30,12 +39,14 @@ function CompleteProfileContent() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [fields, setFields] = useState(() => fieldsFrom(params.get('fields')));
-  const needed = user
-    ? [...(!user.phoneNumber ? ['phoneNumber'] : []), ...(!user.dateOfBirth ? ['dateOfBirth'] : [])]
-    : fields;
+  const needed = user ? missingProfileFields(user) : fields;
   const neededSet = new Set(needed);
   const destinationParam = params.get('returnTo') ?? '';
   const destination = destinations.has(destinationParam) ? destinationParam : '/dashboard';
+
+  useEffect(() => {
+    if (!loading && user && needed.length === 0) router.replace(destination);
+  }, [loading, user, needed.length, router, destination]);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

@@ -56,7 +56,7 @@ interface AuthValue {
     challengeId: string,
     code: string,
     signal?: AbortSignal,
-  ) => Promise<void>;
+  ) => Promise<User | null>;
   resendOtp: (challengeId: string, signal?: AbortSignal) => Promise<OtpChallenge>;
   requestPasswordReset: (email: string, signal?: AbortSignal) => Promise<OtpChallenge>;
   verifyPasswordReset: (challengeId: string, code: string, signal?: AbortSignal) => Promise<void>;
@@ -130,9 +130,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
         await tokenStorage.set(result.token);
         if (signal?.aborted) {
           await tokenStorage.clear();
-          return;
+          return null;
         }
         setUser(result.user);
+        return result.user;
       },
       resendOtp: (challengeId, signal) => post('/auth/otp/resend', { challengeId }, signal),
       requestPasswordReset: (email, signal) => {

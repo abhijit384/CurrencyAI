@@ -7,6 +7,7 @@ import { useAuth } from './Providers';
 import { Icon } from './Icon';
 import { api } from '@/services/api';
 import { useWebVoice } from './WebVoiceGuidanceProvider';
+import { VoiceCommandButton } from './VoiceCommandButton';
 export function VoiceToggle() {
   const { isEnabled, setEnabled } = useWebVoice();
   return (
@@ -72,6 +73,7 @@ export function Navbar() {
         <div className="nav-actions">
           <ThemeToggle />
           <VoiceToggle />
+          <VoiceCommandButton />
           {user ? (
             <button className="button small ghost" onClick={() => void logout()}>
               Log out
@@ -104,7 +106,14 @@ export function Navbar() {
               ))}
               {!user && <Link href="/login">Log in</Link>}
               {!user && <Link href="/signup">Create account</Link>}
-              {user && <Link href="/profile#delete-account">Delete account</Link>}
+              {user && (
+                <>
+                  <Link href="/profile#delete-account">Delete account</Link>
+                  <button type="button" onClick={() => void logout()}>
+                    Log out
+                  </button>
+                </>
+              )}
             </nav>
           </details>
         </div>

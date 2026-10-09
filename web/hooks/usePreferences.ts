@@ -3,6 +3,7 @@ import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { z } from 'zod';
 const schema = z.object({
   voice: z.boolean(),
+  voiceConsent: z.enum(['pending', 'enabled', 'disabled']),
   reduceMotion: z.boolean(),
   contrast: z.boolean(),
   largeText: z.boolean(),
@@ -10,7 +11,8 @@ const schema = z.object({
 });
 export type Preferences = z.infer<typeof schema>;
 export const defaults: Preferences = {
-  voice: true,
+  voice: false,
+  voiceConsent: 'pending',
   reduceMotion: false,
   contrast: false,
   largeText: false,
@@ -35,7 +37,13 @@ const snapshot = () => {
 };
 export function parsePreferences(raw: string): Preferences {
   try {
-    return schema.parse({ ...defaults, ...JSON.parse(raw) });
+    const stored = JSON.parse(raw) as Partial<Preferences>;
+    // Older saved preferences predate an explicit voice choice. Ask once rather
+    // than treating the former default as consent.
+    if (!stored.voiceConsent || !['pending', 'enabled', 'disabled'].includes(stored.voiceConsent)) {
+      return schema.parse({ ...defaults, ...stored, voice: false, voiceConsent: 'pending' });
+    }
+    return schema.parse({ ...defaults, ...stored });
   } catch {
     return defaults;
   }
@@ -52,7 +60,10 @@ export function usePreferences() {
   const preferences = useMemo(() => parsePreferences(raw), [raw]);
   const update = useCallback(
     (patch: Partial<Preferences>) => {
-      memory = JSON.stringify({ ...preferences, ...patch });
+      const consentPatch = 'voice' in patch
+        ? { voiceConsent: patch.voice ? 'enabled' as const : 'disabled' as const }
+        : {};
+      memory = JSON.stringify({ ...preferences, ...patch, ...consentPatch });
       try {
         localStorage.setItem(key, memory);
       } catch {

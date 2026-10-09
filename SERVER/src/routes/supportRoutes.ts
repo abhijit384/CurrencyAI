@@ -30,8 +30,8 @@ supportRoutes.post('/tickets', authRateLimit(5, 30 * 60 * 1000), async (req, res
       message: z.string().trim().min(15).max(4000),
     }).parse(req.body);
     const caseId = `CAI-${randomUUID().toUpperCase()}`;
-    await emailService.sendSupportTicket({ ...ticket, caseId });
-    return res.status(202).json({ caseId, received: true });
+    const delivery = await emailService.sendSupportTicket({ ...ticket, caseId });
+    return res.status(202).json({ caseId, received: true, customerConfirmationSent: delivery.customerConfirmationSent });
   } catch (error) {
     return next(error);
   }

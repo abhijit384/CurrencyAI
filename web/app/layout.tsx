@@ -3,6 +3,9 @@ import './globals.css';
 import { Providers } from '@/components/Providers';
 import { Navbar, Footer } from '@/components/Chrome';
 import { themeBootstrap } from '@/lib/theme';
+import { headers } from 'next/headers';
+import { isAndroidBrowser } from '@/lib/platform';
+import { AndroidInstallOnlyPage } from '@/components/AndroidInstallOnlyPage';
 const url = process.env.SITE_URL || 'http://localhost:3000';
 export const metadata: Metadata = {
   metadataBase: new URL(url),
@@ -29,7 +32,15 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
   themeColor: '#07110e',
 };
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const userAgent = (await headers()).get('user-agent');
+  if (isAndroidBrowser(userAgent)) {
+    return (
+      <html lang="en">
+        <body><AndroidInstallOnlyPage /></body>
+      </html>
+    );
+  }
   return (
     <html lang="en" suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: themeBootstrap }} /></head>

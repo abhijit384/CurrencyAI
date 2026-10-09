@@ -12,6 +12,7 @@ export const screenGuidance: Record<string, string> = {
   '/history': 'Scan history. Review results you chose to save. Select a result to see its saved details. Unverified results cannot be saved as verified scans.',
   '/settings': 'CurrencyAI settings. Manage accessible display, voice guidance, motion, contrast, and text preferences.',
   '/settings/accessibility': 'Accessibility settings. Turn spoken guidance on or off, reduce motion, increase text size or interface size, and adjust contrast. Changes are saved in this browser.',
+  '/customer-care': 'CurrencyAI customer care. Ask the CurrencyAI assistants by typing or using the Speak your question button. Replies are spoken when voice guidance is on. If the assistants cannot resolve your issue, they will ask you to scroll down to review and create a customer care ticket.',
   '/profile': 'Your CurrencyAI profile. Review and update your name, Indian mobile number, and date of birth. Your mobile number is unique to your account. CurrencyAI does not send phone verification codes.',
   '/technology': 'CurrencyAI technology. Learn how on-device denomination recognition and online visual security analysis contribute to a result. Results are automated visual assessments and are not guarantees of authenticity.',
   '/wearable': 'CurrencyAI Vision Clip. This page describes a planned wearable integration. It is not available for purchase or use yet.',

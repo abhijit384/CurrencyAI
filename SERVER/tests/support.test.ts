@@ -1,13 +1,16 @@
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app/createApp.js';
-import { emailService } from '../src/services/emailService.js';
+import { emailService, type SupportEmailMessage } from '../src/services/emailService.js';
 import { AIProviderManager } from '../src/services/aiProviders/aiProviderManager.js';
 
 const app = createApp();
 
 describe('CurrencyAI customer-care tickets', () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    emailService.setSupportDeliveryForTests(null);
+    vi.restoreAllMocks();
+  });
 
   it('returns a schema-validated AI answer and its escalation draft', async () => {
     const assistant = vi.spyOn(AIProviderManager.prototype, 'requestStructuredEvidence').mockResolvedValue({
@@ -46,7 +49,7 @@ describe('CurrencyAI customer-care tickets', () => {
   });
 
   it('assigns a unique case ID and sends a valid ticket to customer care', async () => {
-    const send = vi.spyOn(emailService, 'sendSupportTicket').mockResolvedValue();
+    const send = vi.spyOn(emailService, 'sendSupportTicket').mockResolvedValue({ customerConfirmationSent: true });
     const first = await request(app).post('/support/tickets').send({
       name: 'Test Customer',
       email: 'customer@example.com',
@@ -61,7 +64,7 @@ describe('CurrencyAI customer-care tickets', () => {
     });
 
     expect(first.status).toBe(202);
-    expect(first.body).toMatchObject({ received: true });
+    expect(first.body).toMatchObject({ received: true, customerConfirmationSent: true });
     expect(first.body.caseId).toMatch(/^CAI-[0-9A-F-]{36}$/);
     expect(second.body.caseId).not.toBe(first.body.caseId);
     expect(send).toHaveBeenCalledTimes(2);
@@ -73,7 +76,7 @@ describe('CurrencyAI customer-care tickets', () => {
   });
 
   it('rejects malformed tickets before email delivery', async () => {
-    const send = vi.spyOn(emailService, 'sendSupportTicket').mockResolvedValue();
+    const send = vi.spyOn(emailService, 'sendSupportTicket').mockResolvedValue({ customerConfirmationSent: true });
     const response = await request(app).post('/support/tickets').send({
       name: 'A',
       email: 'not-an-email',
@@ -82,5 +85,40 @@ describe('CurrencyAI customer-care tickets', () => {
     });
     expect(response.status).toBe(400);
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it('sends the ticket to customer care and a separate receipt to the customer', async () => {
+    const messages: SupportEmailMessage[] = [];
+    emailService.setSupportDeliveryForTests(async (message) => { messages.push(message); });
+    const delivery = await emailService.sendSupportTicket({
+      caseId: 'CAI-00000000-0000-4000-8000-000000000001',
+      name: 'Test Customer',
+      email: 'customer@example.com',
+      category: 'scan',
+      message: 'The scan result is unclear and I need help with the next step.',
+    });
+
+    expect(delivery).toEqual({ customerConfirmationSent: true });
+    expect(messages).toHaveLength(2);
+    expect(messages[0]).toMatchObject({ purpose: 'support-ticket', to: 'noreplycurrencyai@gmail.com' });
+    expect(messages[0]?.text).toContain('The scan result is unclear');
+    expect(messages[1]).toMatchObject({ purpose: 'customer-acknowledgement', to: 'customer@example.com' });
+    expect(messages[1]?.text).toContain('CAI-00000000-0000-4000-8000-000000000001');
+    expect(messages[1]?.text).not.toContain('The scan result is unclear');
+  });
+
+  it('keeps a delivered ticket successful if only the customer receipt fails', async () => {
+    emailService.setSupportDeliveryForTests(async (message) => {
+      if (message.purpose === 'customer-acknowledgement') throw new Error('mail unavailable');
+    });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const delivery = await emailService.sendSupportTicket({
+      caseId: 'CAI-00000000-0000-4000-8000-000000000002',
+      name: 'Test Customer',
+      email: 'customer@example.com',
+      category: 'scan',
+      message: 'The scan result is unclear and I need help with the next step.',
+    });
+    expect(delivery).toEqual({ customerConfirmationSent: false });
   });
 });

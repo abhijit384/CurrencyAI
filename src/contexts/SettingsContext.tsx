@@ -10,10 +10,12 @@ import {
 } from 'react';
 import type { Language, TranslationKey } from '@/i18n/translations';
 import { translations } from '@/i18n/translations';
+import { restoreVoicePreference, type VoiceConsent } from '@/accessibility/voiceConsent';
 
 export interface AppSettings {
   themeMode: 'system' | 'light' | 'dark';
   voiceGuidance: boolean;
+  voiceConsent: VoiceConsent;
   speechRate: number;
   haptics: boolean;
   highContrast: boolean;
@@ -26,7 +28,8 @@ export interface AppSettings {
 }
 const initial: AppSettings = {
   themeMode: 'system',
-  voiceGuidance: true,
+  voiceGuidance: false,
+  voiceConsent: 'pending',
   speechRate: 0.9,
   haptics: true,
   highContrast: false,
@@ -59,7 +62,11 @@ export function SettingsProvider({ children }: PropsWithChildren) {
   const [systemReducedMotion, setSystemReducedMotion] = useState(false);
   useEffect(() => {
     AsyncStorage.getItem('currencyai.settings')
-      .then((value) => value && setSettings({ ...initial, ...JSON.parse(value) }))
+      .then((value) => {
+        if (!value) return;
+        const stored = JSON.parse(value);
+        setSettings({ ...initial, ...stored, ...restoreVoicePreference(stored) });
+      })
       .catch(() => undefined)
       .finally(() => setHydrated(true));
     void AccessibilityInfo.isReduceMotionEnabled()
@@ -73,7 +80,12 @@ export function SettingsProvider({ children }: PropsWithChildren) {
   }, []);
   const update = (value: Partial<AppSettings>) =>
     setSettings((current) => {
-      const next = { ...current, ...value };
+      const consent = 'voiceConsent' in value
+        ? {}
+        : 'voiceGuidance' in value
+          ? { voiceConsent: value.voiceGuidance ? 'enabled' as const : 'disabled' as const }
+          : {};
+      const next = { ...current, ...value, ...consent };
       void AsyncStorage.setItem('currencyai.settings', JSON.stringify(next)).catch(() => {
         if (__DEV__) console.warn('[CurrencyAI Accessibility] SETTINGS_SAVE_FAILED');
       });

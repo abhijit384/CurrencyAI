@@ -1,6 +1,12 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+
+const subscribeToDeviceChanges = () => () => {};
+const getAppleMobileSnapshot = () =>
+  typeof navigator !== 'undefined' &&
+  (/iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
 
 type CameraCaps = MediaTrackCapabilities & {
   torch?: boolean;
@@ -25,6 +31,12 @@ export function CameraCapture({
   const [caps, setCaps] = useState<CameraCaps>({});
   const [zoom, setZoom] = useState(1);
   const [torch, setTorch] = useState(false);
+  const [torchUnavailable, setTorchUnavailable] = useState(false);
+  const appleMobile = useSyncExternalStore(
+    subscribeToDeviceChanges,
+    getAppleMobileSnapshot,
+    () => false,
+  );
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [portrait, setPortrait] = useState(false);
@@ -45,6 +57,7 @@ export function CameraCapture({
       setError('');
       setCaps({});
       setTorch(false);
+      setTorchUnavailable(false);
       if (!navigator.mediaDevices?.getUserMedia || !window.isSecureContext) {
         setError('Camera access requires a secure browser connection. You can upload an image instead.');
         return;
@@ -109,6 +122,19 @@ export function CameraCapture({
     }
   };
 
+  const toggleTorch = async () => {
+    const track = stream.current?.getVideoTracks()[0];
+    if (!track) return;
+    try {
+      await track.applyConstraints({ advanced: [{ torch: !torch } as MediaTrackConstraintSet] });
+      setTorch(!torch);
+      setError('');
+    } catch {
+      setTorchUnavailable(true);
+      setError('This iPhone browser does not expose camera flash control. Use a well-lit room or upload a photo.');
+    }
+  };
+
   const capture = async () => {
     if (!ready || captureLock.current || !video.current?.videoWidth) return;
     captureLock.current = true;
@@ -170,18 +196,16 @@ export function CameraCapture({
         >
           Switch camera
         </button>
-        {caps.torch && (
+        {facing === 'environment' && (caps.torch === true || appleMobile) && (
           <button
             type="button"
             className="button secondary"
             aria-pressed={torch}
-            onClick={() =>
-              void setting({ torch: !torch }).then((ok) => {
-                if (ok) setTorch(!torch);
-              })
-            }
+            disabled={caps.torch === false || torchUnavailable}
+            title={torchUnavailable || caps.torch === false ? 'Flash control is unavailable in this camera browser' : undefined}
+            onClick={() => void toggleTorch()}
           >
-            Torch {torch ? 'off' : 'on'}
+            {torchUnavailable || caps.torch === false ? 'Flash unavailable' : `Flash ${torch ? 'off' : 'on'}`}
           </button>
         )}
         {typeof document !== 'undefined' && document.fullscreenEnabled && (
@@ -197,6 +221,9 @@ export function CameraCapture({
           Cancel camera
         </button>
       </div>
+      {facing === 'environment' && (caps.torch === false || torchUnavailable) && (
+        <p role="status">This camera browser does not expose flash control. Use a well-lit room or upload a photo.</p>
+      )}
       {caps.zoom && (
         <label className="camera-zoom">
           Camera zoom

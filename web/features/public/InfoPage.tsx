@@ -17,7 +17,7 @@ export const info = {
       ],
       [
         'Hear the essentials',
-        'Voice Guidance is on by default for short messages. “Hear result” gives a direct playback control. Speech depends on browser support and interaction permissions.',
+        'After sign-in, choose whether spoken guidance is on or off. “Hear result” remains available as a direct playback control. Speech depends on browser support and interaction permissions.',
       ],
       [
         'Comfortable controls',

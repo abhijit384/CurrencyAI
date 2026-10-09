@@ -8,6 +8,7 @@ import { Icon } from '@/components/Icon';
 import { Loading } from '@/components/States';
 import { useWebVoice } from '@/components/WebVoiceGuidanceProvider';
 import { ProviderButtons } from './ProviderButtons';
+import { missingProfileFields } from '@/lib/profileCompletion';
 export type AuthMode = 'login' | 'signup' | 'verify' | 'forgot-password' | 'reset-password';
 const titles: Record<AuthMode, string> = {
   login: 'Welcome back.',
@@ -163,8 +164,15 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
         const result = await api.verify(text('code'));
         if (result.reset) router.push('/reset-password');
         else {
-          await refresh();
-          router.push(result.firstLogin ? '/settings/accessibility?welcome=1' : '/dashboard');
+          const verifiedUser = await refresh();
+          const missingFields = missingProfileFields(verifiedUser);
+          if (missingFields.length) {
+            const returnTo = result.firstLogin ? '/settings/accessibility' : '/dashboard';
+            const query = new URLSearchParams({ fields: missingFields.join(','), returnTo });
+            router.replace('/complete-profile?' + query.toString());
+          } else {
+            router.push(result.firstLogin ? '/settings/accessibility?welcome=1' : '/dashboard');
+          }
         }
       } else {
         const result = await api.reset(text('password'), text('confirmPassword'));

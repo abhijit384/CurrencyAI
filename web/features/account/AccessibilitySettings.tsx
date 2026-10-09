@@ -1,7 +1,7 @@
 'use client';
 import { usePreferences, type Preferences } from '@/hooks/usePreferences';
 import { useWebVoice } from '@/components/WebVoiceGuidanceProvider';
-const settings: { key: keyof Preferences; title: string; copy: string }[] = [
+const settings: { key: Exclude<keyof Preferences, 'voiceConsent'>; title: string; copy: string }[] = [
   {
     key: 'voice',
     title: 'Voice Guidance',

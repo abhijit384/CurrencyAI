@@ -1,14 +1,19 @@
 import { VoiceGuidanceProvider, useVoiceEnvironment } from '@/accessibility/VoiceGuidanceProvider';
 import { SettingsProvider, useSettings } from '@/contexts/SettingsContext';
-import { Stack, usePathname } from 'expo-router';
+import { Stack, usePathname, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { ScanProvider } from '@/contexts/ScanContext';
 import { palette } from '@/theme';
 import { checkApiHealth } from '@/api/client';
+import { VoiceConsentPrompt } from '@/accessibility/VoiceConsentPrompt';
+import { VoiceCommandButton } from '@/components/VoiceCommandButton';
+import { missingProfileFields } from '@/auth/profileCompletion';
+import { voiceRouter } from '@/accessibility/voiceNavigation';
 
 export default function RootLayout() {
   useEffect(() => {
@@ -47,6 +52,15 @@ function AccessibleStack() {
   const { user, loading } = useAuth();
   const route = usePathname();
   const { ready } = useVoiceEnvironment();
+  const missingProfile = missingProfileFields(user);
+  const awaitingOtp = route.endsWith('/auth/otp');
+  const completingProfile = !loading && Boolean(user) && missingProfile.length > 0 && !awaitingOtp;
+  const onProfileCompletionRoute = route.endsWith('/auth/complete-profile');
+  useEffect(() => {
+    if (completingProfile && !onProfileCompletionRoute) {
+      voiceRouter.replace('/auth/complete-profile' as Href);
+    }
+  }, [completingProfile, onProfileCompletionRoute]);
   useEffect(() => {
     if (__DEV__)
       console.info('[CurrencyAI Startup]', {
@@ -57,12 +71,14 @@ function AccessibleStack() {
       });
   }, [loading, user, route, ready]);
   return (
+    <>
     <Stack
       screenOptions={{
         headerStyle: { backgroundColor: current.background },
         headerTintColor: current.text,
         contentStyle: { backgroundColor: current.background },
         animation: settings.reducedMotion ? 'none' : 'fade',
+        headerRight: user && !loading ? () => <VoiceCommandButton /> : undefined,
       }}
     >
       <Stack.Screen name="index" options={{ headerShown: false }} />
@@ -84,6 +100,10 @@ function AccessibleStack() {
         name="auth/accessibility"
         options={{ title: 'Accessibility', gestureEnabled: false }}
       />
+      <Stack.Screen
+        name="auth/complete-profile"
+        options={{ headerShown: false, gestureEnabled: false }}
+      />
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="scan/camera" options={{ title: 'Scan currency' }} />
       <Stack.Screen
@@ -92,5 +112,29 @@ function AccessibleStack() {
       />
       <Stack.Screen name="scan/result" options={{ title: 'Result', gestureEnabled: false }} />
     </Stack>
+    {completingProfile && !onProfileCompletionRoute && (
+      <View
+        accessibilityLiveRegion="polite"
+        style={{
+          position: 'absolute',
+          top: 0,
+          right: 0,
+          bottom: 0,
+          left: 0,
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 14,
+          padding: 28,
+          backgroundColor: current.background,
+        }}
+      >
+        <ActivityIndicator color={current.emerald} />
+        <Text style={{ color: current.text, textAlign: 'center' }}>
+          Your profile needs one required step before CurrencyAI opens.
+        </Text>
+      </View>
+    )}
+    <VoiceConsentPrompt route={route} />
+    </>
   );
 }

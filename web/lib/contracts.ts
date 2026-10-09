@@ -54,14 +54,17 @@ export function statusLabel(status: ScanResult['status']) {
 }
 export function resultSpeech(result: ScanResult) {
   if (result.status === 'MULTIPLE_NOTES') return 'Multiple currency notes detected. Please scan or upload one currency note at a time.';
-  const amount = result.denomination ? result.denomination + ' rupees. ' : '';
-  return result.status === 'REAL'
-    ? amount + 'Real.'
+  const amount = result.denomination && result.status !== 'INVALID' ? result.denomination + ' rupees. ' : '';
+  const resultLabel = result.status === 'REAL'
+    ? 'Real.'
     : result.status === 'FAKE'
-      ? 'Warning. ' + amount + 'Fake.'
+      ? 'Warning. Fake.'
       : result.status === 'SPECIMEN'
-        ? amount + 'Specimen note. This is not valid circulating currency.'
+        ? 'Specimen note. This is not valid circulating currency.'
         : result.status === 'INVALID'
           ? 'This is not a supported valid currency note.'
-          : amount + 'Unable to verify the visible security features.';
+          : 'Unable to verify the visible security features.';
+  const why = result.status === 'REAL' ? 'Why Real.' : result.status === 'FAKE' ? 'Why Fake.' : 'Why.';
+  const evidence = result.reasons.length ? result.reasons.join(' ') : result.message || 'Visual assessment.';
+  return `${amount}${resultLabel} ${why} ${evidence}`;
 }

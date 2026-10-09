@@ -111,11 +111,19 @@ export function DepthButton({
   children,
   style,
   disabled,
+  variant = 'primary',
   ...props
-}: PropsWithChildren<PressableProps>) {
+}: PropsWithChildren<PressableProps> & { variant?: 'primary' | 'danger' | 'secondary' }) {
   const { settings } = useSettings();
   const { theme } = useSettings();
   const current = palette(theme);
+  const buttonGradient = variant === 'danger'
+    ? theme === 'light' ? ['#FFD2D1', '#F47779', '#A52C43'] as const : ['#FF9B9D', '#E64D63', '#8D1F38'] as const
+    : variant === 'secondary'
+      ? theme === 'light' ? ['#F0FFF8', '#9AD8BC', '#39856A'] as const : ['#BBF8DC', '#5BBE91', '#24684B'] as const
+      : theme === 'light' ? ['#DFFFF0', '#41CE99', '#0C7954'] as const : ['#A8F8D1', '#34D698', '#08754D'] as const;
+  const buttonBorder = variant === 'danger' ? 'rgba(255,180,186,0.76)' : 'rgba(223,255,239,0.78)';
+  const buttonGlow = variant === 'danger' ? '#E65268' : current.emerald;
   const pressed = useSharedValue(0);
   const motion = useAnimatedStyle(() => ({
     transform: [{ scale: 1 - pressed.value * 0.018 }, { translateY: pressed.value * 1.5 }],
@@ -140,7 +148,7 @@ export function DepthButton({
         }}
         style={(state) => [
           styles.button,
-          { borderColor: current.border, shadowColor: current.emerald },
+          { borderColor: buttonBorder, shadowColor: buttonGlow },
           state.pressed && { opacity: 0.96 },
           disabled && styles.disabled,
           typeof style === 'function' ? style(state) : style,
@@ -148,7 +156,7 @@ export function DepthButton({
         {...props}
       >
         <LinearGradient
-          colors={theme === 'light' ? ['#DFFFF0', '#41CE99', '#0C7954'] : ['#9AF2C9', '#36C78B', '#13784F']}
+          colors={buttonGradient}
           style={styles.buttonGradient}
         >
           <LinearGradient
@@ -156,10 +164,11 @@ export function DepthButton({
             colors={['rgba(255,255,255,0.52)', 'rgba(255,255,255,0.13)', 'transparent']}
             style={styles.buttonSheen}
           />
+          <View pointerEvents="none" style={styles.buttonInnerRim} />
           <Text
             style={[
               styles.buttonText,
-              { color: '#06291C' },
+              { color: variant === 'danger' ? '#381118' : '#06291C' },
               settings.largeText && { fontSize: 20 },
             ]}
           >
@@ -360,6 +369,16 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   buttonSheen: { position: 'absolute', top: 0, left: 0, right: 0, bottom: '48%' },
+  buttonInnerRim: {
+    position: 'absolute',
+    top: 1,
+    left: 1,
+    right: 1,
+    bottom: 1,
+    borderRadius: 19,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.34)',
+  },
   buttonText: {
     color: '#06291C',
     fontSize: 16,

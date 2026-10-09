@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Text } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, type Href } from 'expo-router';
 import { voiceRouter as router } from '@/accessibility/voiceNavigation';
 import { useScreenVoice } from '@/accessibility/VoiceGuidanceProvider';
 import { voiceStrings } from '@/accessibility/voiceStrings';
@@ -20,6 +20,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useSettings } from '@/contexts/SettingsContext';
 import { authTheme as a } from '@/theme';
 import { useAuthForm } from '@/auth/useAuthForm';
+import { missingProfileFields } from '@/auth/profileCompletion';
 
 const seconds = (value?: string) => {
   const number = Number(value ?? 60);
@@ -67,17 +68,25 @@ export default function VerifyCodeScreen({ reset = false }: { reset?: boolean })
       return;
     setAction('verify');
     void form.run(async (signal) => {
+      let verifiedUser: Awaited<ReturnType<typeof auth.verifyOtp>> = null;
       if (reset) await auth.verifyPasswordReset(params.challengeId!, code, signal);
-      else
-        await auth.verifyOtp(
+      else {
+        verifiedUser = await auth.verifyOtp(
           params.purpose as 'signup' | 'login',
           params.challengeId!,
           code,
           signal,
         );
+      }
       if (!voice.isCurrent() || signal.aborted) return;
       setCode('');
       void haptics.success(settings.haptics);
+      if (!reset && verifiedUser && missingProfileFields(verifiedUser).length > 0) {
+        router.replace(
+          (`/auth/complete-profile?firstLogin=${params.firstLogin === '1' ? '1' : '0'}`) as Href,
+        );
+        return;
+      }
       router.replace(
         reset
           ? '/auth/reset-password'

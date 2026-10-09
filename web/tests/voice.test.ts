@@ -43,13 +43,13 @@ function manager() {
   return voice;
 }
 describe('persisted voice preferences', () => {
-  it.each(['{}', 'null', 'invalid json', '{"contrast":true}'])(
-    'missing or incomplete %s defaults voice ON',
-    (raw) => expect(parsePreferences(raw).voice).toBe(true),
+  it.each(['{}', 'null', 'invalid json', '{"contrast":true}', '{"voice":true}'])(
+    'asks before enabling legacy or missing voice choice in %s',
+    (raw) => expect(parsePreferences(raw)).toMatchObject({ voice: false, voiceConsent: 'pending' }),
   );
-  it('retains explicit OFF and ON with partial saved preferences', () => {
-    expect(parsePreferences('{"voice":false}').voice).toBe(false);
-    expect(parsePreferences('{"voice":true}').voice).toBe(true);
+  it('retains the explicit spoken-guidance choice', () => {
+    expect(parsePreferences('{"voice":false,"voiceConsent":"disabled"}')).toMatchObject({ voice: false, voiceConsent: 'disabled' });
+    expect(parsePreferences('{"voice":true,"voiceConsent":"enabled"}')).toMatchObject({ voice: true, voiceConsent: 'enabled' });
   });
 });
 describe('web voice ownership and engine recovery', () => {
@@ -219,12 +219,12 @@ describe('concise result narration preserves status meanings', () => {
     message: '',
   };
   it.each([
-    ['REAL', '500 rupees. Real.'],
-    ['FAKE', 'Warning. 500 rupees. Fake.'],
-    ['SPECIMEN', '500 rupees. Specimen note. This is not valid circulating currency.'],
-    ['UNABLE_TO_VERIFY', '500 rupees. Unable to verify the visible security features.'],
-    ['INVALID', 'This is not a supported valid currency note.'],
-  ] as const)('%s speaks the correct concise message', (status, text) =>
+    ['REAL', '500 rupees. Real. Why Real. Visual assessment.'],
+    ['FAKE', '500 rupees. Warning. Fake. Why Fake. Visual assessment.'],
+    ['SPECIMEN', '500 rupees. Specimen note. This is not valid circulating currency. Why. Visual assessment.'],
+    ['UNABLE_TO_VERIFY', '500 rupees. Unable to verify the visible security features. Why. Visual assessment.'],
+    ['INVALID', 'This is not a supported valid currency note. Why. Visual assessment.'],
+  ] as const)('%s speaks the full visible explanation', (status, text) =>
     expect(resultSpeech({ ...result, status })).toBe(text),
   );
 });

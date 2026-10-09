@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api } from '@/services/api';
 import { useAuth } from '@/components/Providers';
+import { useWebVoice } from '@/components/WebVoiceGuidanceProvider';
+import { BrowserVoiceInput } from '@/components/BrowserVoiceInput';
 
 type ChatMessage = { role: 'user' | 'assistant'; content: string };
 type TicketDraft = {
@@ -20,6 +22,7 @@ const suggestions = [
 
 export default function CustomerCarePage() {
   const { user } = useAuth();
+  const { speak, announceStep } = useWebVoice();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
@@ -31,9 +34,15 @@ export default function CustomerCarePage() {
   const [contactName, setContactName] = useState('');
   const [contactEmail, setContactEmail] = useState('');
   const conversationEnd = useRef<HTMLDivElement>(null);
+  const escalationHeading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    conversationEnd.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    if (ticket && !caseId) {
+      escalationHeading.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      escalationHeading.current?.focus({ preventScroll: true });
+    } else {
+      conversationEnd.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }
   }, [messages, ticket, caseId]);
 
   async function ask(question: string) {
@@ -49,12 +58,18 @@ export default function CustomerCarePage() {
     setTicketError('');
     try {
       const response = await api.supportAssistantChat(next);
-      setMessages((current) => [...current, { role: 'assistant' as const, content: response.answer }].slice(-20));
-      if (!response.resolved)
+      const assistantContent = response.resolved
+        ? response.answer
+        : `${response.answer} Scroll down to create a customer care ticket if this does not solve your problem.`;
+      setMessages((current) => [...current, { role: 'assistant' as const, content: assistantContent }].slice(-20));
+      if (!response.resolved) {
         setTicket({ category: response.category, summary: response.ticketSummary });
+      }
+      speak(assistantContent, `customer-care-answer-${messages.length}`);
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'The assistant could not reply. Try again shortly.';
       setError(message);
+      announceStep('The help assistant is unavailable. Your message was not sent to customer care. Please try again.', `customer-care-error-${messages.length}`);
       setMessages((current) => [
         ...current,
         { role: 'assistant' as const, content: 'I could not reach the help assistant. Your message has not been sent to support. Please try again.' },
@@ -78,12 +93,20 @@ export default function CustomerCarePage() {
       });
       setCaseId(result.caseId);
       setTicket(null);
+      const confirmation = result.customerConfirmationSent === true
+        ? ' A receipt was sent to your email.'
+        : result.customerConfirmationSent === false
+          ? ' A confirmation email could not be sent, but customer care received your case.'
+          : '';
+      const receivedMessage = `I’ve created a support case for you. Your case ID is ${result.caseId}. Keep it for follow-up.${confirmation}`;
       setMessages((current) => [...current, {
         role: 'assistant' as const,
-        content: `I’ve created a support case for you. Your case ID is ${result.caseId}. Keep it for follow-up.`,
+        content: receivedMessage,
       }].slice(-20));
+      speak(receivedMessage, `ticket-received-${result.caseId}`);
     } catch (cause) {
       setTicketError(cause instanceof Error ? cause.message : 'The support case could not be created. Please try again.');
+      announceStep('The support case could not be created. Please try again.', `ticket-error-${Date.now()}`);
     } finally {
       setTicketBusy(false);
     }
@@ -96,7 +119,7 @@ export default function CustomerCarePage() {
         <div>
           <p className="eyebrow">CURRENCYAI / CUSTOMER CARE</p>
           <h1>Ask CurrencyAI.</h1>
-          <p>Chat with the CurrencyAI assistants for product help. If they can’t resolve your issue, they’ll prepare a support case for the customer-care team.</p>
+          <p>Chat with the CurrencyAI assistants for product help. Their replies are spoken when voice guidance is on. If they can’t resolve your issue, they’ll ask you to scroll down to review and create a customer-care ticket.</p>
         </div>
       </header>
 
@@ -134,6 +157,7 @@ export default function CustomerCarePage() {
         <form className="customer-chat-composer" onSubmit={(event) => { event.preventDefault(); void ask(draft); }} aria-busy={busy}>
           <label className="sr-only" htmlFor="customer-chat-input">Ask CurrencyAI customer care</label>
           <textarea id="customer-chat-input" value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={1200} rows={2} placeholder="Type your question…" disabled={busy} />
+          <BrowserVoiceInput label="Speak your question" onTranscript={(transcript) => { setDraft(transcript); return 'Voice input added to your question. Review it, then select Send.'; }} />
           <button className="button primary" type="submit" disabled={busy || !draft.trim()}> {busy ? 'Thinking…' : 'Send'} </button>
         </form>
         <p className="customer-chat-privacy">Don’t include passwords, one-time codes, API keys, or payment details. Chat messages are used to answer this request and aren’t written to server logs.</p>
@@ -142,7 +166,7 @@ export default function CustomerCarePage() {
         {ticket && !caseId && (
           <section className="customer-chat-escalation" aria-labelledby="escalation-heading">
             <p className="eyebrow">THE ASSISTANT COULDN’T RESOLVE THIS</p>
-            <h3 id="escalation-heading">Create an AI-prepared support case.</h3>
+            <h3 id="escalation-heading" ref={escalationHeading} tabIndex={-1}>Scroll down to create a customer-care ticket</h3>
             <p className="customer-chat-summary">{ticket.summary}</p>
             <form className="customer-chat-ticket-form" onSubmit={(event) => void createTicket(event)} aria-busy={ticketBusy}>
               {!user && <>

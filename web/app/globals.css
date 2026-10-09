@@ -1843,6 +1843,24 @@ html[data-motion='reduce'] .scene-core {
     padding: 13px 17px;
     font-size: 0.85rem;
   }
+
+.mobile-menu nav button {
+  display: block;
+  width: 100%;
+  padding: 13px 17px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mobile-menu nav button:hover {
+  color: var(--mint);
+}
   .nav-actions {
     gap: 8px;
   }
@@ -4160,6 +4178,7 @@ html[data-motion='reduce'] .customer-care-orb { animation:none; transform:none; 
 .customer-chat-suggestion { padding:9px 13px; border:1px solid var(--line); border-radius:999px; color:var(--text); background:var(--surface); text-align:left; font:inherit; font-size:.86rem; cursor:pointer; }
 .customer-chat-suggestion:hover { border-color:var(--green); }
 .customer-chat-composer { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:12px; padding:10px; border:1px solid var(--line); border-radius:20px; background:color-mix(in srgb,var(--surface) 92%,transparent); }
+.customer-chat-composer { grid-template-columns:minmax(0,1fr) minmax(150px,auto) auto; }
 .customer-chat-composer textarea { width:100%; min-height:54px; max-height:160px; padding:12px; resize:vertical; border:0; outline:0; color:var(--text); background:transparent; font:inherit; }
 .customer-chat-composer .button { min-height:48px; }
 .customer-chat-privacy { margin:0; color:var(--muted); font-size:.83rem; line-height:1.6; }
@@ -4179,7 +4198,31 @@ html[data-theme='light'] .customer-chat-message p { background:#f2f6f2; }
 html[data-theme='light'] .customer-chat-message.user p { background:#e4f6ee; }
 html[data-motion='reduce'] .customer-chat-thinking i { animation:none; }
 @media(prefers-reduced-motion:reduce) { .customer-chat-thinking i { animation:none; } }
-@media(max-width:560px) { .customer-chat-head { align-items:flex-start; flex-direction:column; } .customer-chat-message { max-width:95%; } .customer-chat-composer { grid-template-columns:1fr; } .customer-chat-composer .button { justify-self:end; min-width:96px; } .customer-chat-ticket-form { align-items:stretch; flex-direction:column; } }
+@media(max-width:700px) { .customer-chat-composer { grid-template-columns:minmax(0,1fr) auto; } .customer-chat-composer > textarea { grid-column:1 / -1; } .customer-chat-composer .browser-voice-input { grid-column:1; } .customer-chat-composer > .button { grid-column:2; justify-self:end; } }
+@media(max-width:560px) { .customer-chat-head { align-items:flex-start; flex-direction:column; } .customer-chat-message { max-width:95%; } .customer-chat-composer { grid-template-columns:1fr; } .customer-chat-composer .browser-voice-input,.customer-chat-composer > .button { grid-column:1; justify-self:start; } .customer-chat-ticket-form { align-items:stretch; flex-direction:column; } }
+
+.browser-voice-input { display:grid; justify-items:start; gap:4px; min-width:0; max-width:100%; }
+.browser-voice-button { white-space:nowrap; min-height:44px; }
+.browser-voice-status { display:block; max-width:320px; color:var(--muted); font-size:.78rem; line-height:1.45; overflow-wrap:anywhere; }
+.browser-voice-input.compact { position:relative; }
+.browser-voice-input.compact .browser-voice-button { min-height:40px; padding:7px 10px; }
+.browser-voice-input.compact[data-idle="true"] .browser-voice-status { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+.browser-voice-input.compact:not([data-idle="true"]) .browser-voice-status { position:absolute; z-index:100; top:calc(100% + 6px); right:0; width:min(280px, calc(100vw - 24px)); padding:10px 12px; border:1px solid var(--line); border-radius:12px; color:var(--text); background:var(--surface); box-shadow:0 12px 28px #0004; }
+.voice-consent-backdrop { position:fixed; inset:0; z-index:1100; display:grid; place-items:center; padding:20px; background:rgba(2,10,7,.78); backdrop-filter:blur(16px); }
+.voice-consent-dialog { display:grid; gap:16px; width:min(100%,560px); padding:clamp(24px,5vw,42px); border:1px solid var(--line); border-radius:28px; color:var(--text); background:var(--surface); box-shadow:0 28px 90px #0008; }
+.voice-consent-dialog h2 { margin:0; font-size:clamp(1.7rem,5vw,2.4rem); }
+.voice-consent-dialog p:not(.eyebrow) { margin:0; color:var(--muted); line-height:1.7; }
+.voice-consent-dialog .button { justify-content:center; min-height:54px; }
+.voice-consent-dialog :focus-visible,.browser-voice-button:focus-visible { outline:3px solid var(--gold); outline-offset:3px; }
+.android-install-only { display:grid; min-height:100svh; place-items:center; padding:24px; color:var(--text); background:radial-gradient(ellipse at 80% 5%,#1b6147 0,transparent 42%),linear-gradient(150deg,#06120e,#10231a 60%,#0a1511); }
+.android-install-card { display:grid; gap:18px; width:min(100%,680px); padding:clamp(28px,7vw,64px); border:1px solid rgba(140,239,189,.26); border-radius:32px; background:linear-gradient(145deg,rgba(34,73,55,.72),rgba(9,27,20,.92)); box-shadow:0 30px 90px #0008,inset 0 1px #ffffff1c; }
+.android-install-card h1 { max-width:12ch; margin:0; font-size:clamp(2.2rem,7vw,4rem); line-height:1.04; letter-spacing:-.05em; }
+.android-install-card p:not(.eyebrow) { max-width:52ch; margin:0; color:#d0e0d6; line-height:1.75; }
+.android-install-button { width:max-content; min-height:56px; }
+.android-install-help { font-size:.92rem; }
+html[data-theme='light'] .android-install-only { color:#14271e; background:radial-gradient(ellipse at 80% 5%,#bde9d0 0,transparent 42%),linear-gradient(150deg,#f5faf6,#e8f2eb 60%,#f8fbf8); }
+html[data-theme='light'] .android-install-card { background:linear-gradient(145deg,#fff,#edf7ef); border-color:#9abca4; }
+html[data-theme='light'] .android-install-card p:not(.eyebrow) { color:#40584c; }
 .profile-delete-card { display:grid; gap:20px; border-color:color-mix(in srgb,var(--coral) 42%,var(--line)); scroll-margin-top:110px; }
 .profile-delete-card h2 { margin:5px 0 8px; }
 .profile-delete-card > div:first-child > p:last-child { max-width:700px; color:var(--muted); }

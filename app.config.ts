@@ -5,7 +5,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   name: 'CurrencyAI',
   slug: 'currencyai',
   owner: 'abhijit4141s-team',
-  version: '2.0.2',
+  version: '3.0.0',
   orientation: 'portrait',
   scheme: 'currencyai',
   userInterfaceStyle: 'automatic',
@@ -27,7 +27,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: 'com.currencyai.mobile',
-    versionCode: 9,
+    versionCode: 10,
     adaptiveIcon: {
       foregroundImage: './assets/images/android-icon-foreground.png',
       backgroundColor: '#07110D',
@@ -41,6 +41,13 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'expo-image',
     'expo-status-bar',
     'expo-web-browser',
+    [
+      'expo-speech-recognition',
+      {
+        microphonePermission: 'CurrencyAI uses the microphone only when you start voice input.',
+        speechRecognitionPermission: 'CurrencyAI uses speech recognition to transcribe commands and support messages you choose to speak.',
+      },
+    ],
     [
       'expo-splash-screen',
       {

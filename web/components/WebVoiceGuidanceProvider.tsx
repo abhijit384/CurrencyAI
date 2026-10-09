@@ -36,6 +36,8 @@ export function WebVoiceGuidanceProvider({ children, user, authReady = true }: {
   const [status, setStatus] = useState<VoiceStatus>('starting');
   const [manager] = useState(() => new WebVoiceManager(setStatus));
   const routeRef = useRef(route);
+  const consentButton = useRef<HTMLButtonElement>(null);
+  const consentPending = Boolean(ready && authReady && user && preferences.voiceConsent === 'pending');
   useLayoutEffect(() => {
     routeRef.current = route;
     if (!ready || !authReady) return;
@@ -75,10 +77,13 @@ export function WebVoiceGuidanceProvider({ children, user, authReady = true }: {
       manager.cancel();
     };
   }, [manager]);
+  useEffect(() => {
+    if (consentPending) consentButton.current?.focus();
+  }, [consentPending]);
   const setEnabled = useCallback(
     (value: boolean) => {
       manager.setEnabled(value);
-      update({ voice: value });
+      update({ voice: value, voiceConsent: value ? 'enabled' : 'disabled' });
       if (value) manager.unlockVoice();
     },
     [manager, update],
@@ -110,6 +115,17 @@ export function WebVoiceGuidanceProvider({ children, user, authReady = true }: {
         <p className="voice-notice" role="status">
           Voice guidance is unavailable in this browser. All controls remain usable.
         </p>
+      )}
+      {consentPending && (
+        <div className="voice-consent-backdrop">
+          <section className="voice-consent-dialog" role="dialog" aria-modal="true" aria-labelledby="voice-consent-heading" aria-describedby="voice-consent-copy">
+            <p className="eyebrow">ACCESSIBILITY PREFERENCE</p>
+            <h2 id="voice-consent-heading">Would you like spoken guidance?</h2>
+            <p id="voice-consent-copy">CurrencyAI can read page guidance, scan results and customer-care replies aloud. You can change this any time in Settings. All touch and keyboard controls remain available.</p>
+            <button ref={consentButton} type="button" className="button primary" onClick={() => setEnabled(true)}>Turn on spoken guidance</button>
+            <button type="button" className="button secondary" onClick={() => setEnabled(false)}>Keep voice guidance off</button>
+          </section>
+        </div>
       )}
     </Context>
   );

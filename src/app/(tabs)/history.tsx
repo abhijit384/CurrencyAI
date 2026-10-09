@@ -20,7 +20,10 @@ export default function History() {
   const current = palette(theme);
   const [items, setItems] = useState<HistoryEntry[]>([]);
   const [loading, setLoading] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState('');
+  const [actionMessage, setActionMessage] = useState('');
   const [refresh, setRefresh] = useState(0);
   useFocusEffect(
     useCallback(() => {
@@ -47,6 +50,28 @@ export default function History() {
       return () => controller.abort();
     }, [voice, refresh]),
   );
+
+  const deleteHistory = async () => {
+    if (deleting || items.length === 0) return;
+    setDeleting(true);
+    setError('');
+    setActionMessage('');
+    try {
+      await apiRequest<{ deletedCount: number }>('/history', { method: 'DELETE' });
+      setItems([]);
+      setConfirmDelete(false);
+      setActionMessage('Your saved scan history was deleted.');
+      voice.speak('HISTORY_DELETED', 'Your saved scan history was deleted.', 'INFORMATION', 'STATUS');
+    } catch {
+      const message = 'Unable to delete scan history. Please try again.';
+      setError(message);
+      setConfirmDelete(false);
+      voice.error(message);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   return (
     <Screen>
       <View style={styles.headingBlock}>
@@ -61,6 +86,11 @@ export default function History() {
       {error ? (
         <Text accessibilityRole="alert" style={[styles.muted, { color: current.textMuted }]}>
           {error}
+        </Text>
+      ) : null}
+      {actionMessage ? (
+        <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.muted, { color: current.emerald }]}>
+          {actionMessage}
         </Text>
       ) : null}
       <FlatList
@@ -110,6 +140,38 @@ export default function History() {
         >
           Refresh history
         </DepthButton>
+        {items.length > 0 && !confirmDelete ? (
+          <DepthButton
+            variant="danger"
+            disabled={loading || deleting}
+            accessibilityHint="Opens a confirmation before permanently deleting all saved scans from your account."
+            onPress={() => { setActionMessage(''); setConfirmDelete(true); }}
+          >
+            Delete scan history
+          </DepthButton>
+        ) : null}
+        {confirmDelete ? (
+          <GlassPanel style={styles.confirmCard}>
+            <Text accessibilityRole="header" style={[styles.confirmTitle, { color: current.text }]}>Delete all saved scans?</Text>
+            <Text style={[styles.muted, { color: current.textMuted }]}>This permanently removes your saved scan history from your account.</Text>
+            <DepthButton
+              variant="secondary"
+              disabled={deleting}
+              accessibilityState={{ disabled: deleting }}
+              onPress={() => setConfirmDelete(false)}
+            >
+              Keep my history
+            </DepthButton>
+            <DepthButton
+              variant="danger"
+              disabled={deleting}
+              accessibilityState={{ disabled: deleting, busy: deleting }}
+              onPress={() => void deleteHistory()}
+            >
+              {deleting ? 'Deleting scan history' : 'Confirm delete all scans'}
+            </DepthButton>
+          </GlassPanel>
+        ) : null}
         <RepeatInstruction voice={voice} />
       </View>
     </Screen>
@@ -124,6 +186,8 @@ const styles = StyleSheet.create({
   historyTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   historyDot: { width: 7, height: 7, borderRadius: 4 },
   actions: { gap: spacing.sm },
+  confirmCard: { gap: spacing.md },
+  confirmTitle: { fontSize: 19, lineHeight: 26, fontWeight: '800' },
   amount: { fontSize: 22, fontWeight: '800' },
   muted: { fontSize: 16 },
 });

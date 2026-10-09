@@ -16,7 +16,9 @@ export const voiceStrings = {
   resetSuccess: 'Your password has been updated. Log in with your new password to continue.',
   otp: 'Verification code sent. Enter the six digit code sent to your email. You can resend the code when the waiting period ends.',
   accessibility:
-    'Accessibility settings. Voice guidance is enabled by default. Adjust speech speed, haptics and motion preferences, or continue to Home.',
+    'Accessibility settings. Choose whether you want spoken guidance. Adjust speech speed, haptics and motion preferences, or continue to Home.',
+  profileCompletion:
+    'One required step before using CurrencyAI. Add your Indian mobile number and date of birth. We do not send phone verification codes. Only the information missing from your profile is requested.',
   home: 'CurrencyAI Home. Choose Scan Currency to identify a note. With TalkBack, double tap to activate a control.',
   camera:
     'Currency scanner ready. Hold one currency note in front of the rear camera. Keep fingers away from the printed parts. Choose Start hands-free capture for a five second countdown, or Capture currency note to take a picture now.',
@@ -36,6 +38,6 @@ export const voiceStrings = {
   settings:
     'Settings. Adjust voice guidance, speech speed, haptics, motion preferences and capture mode.',
   profile: 'Profile. Account information is available here. Choose Log out to sign out.',
-    customerCare: 'CurrencyAI customer care. Chat with the CurrencyAI assistants. If they cannot resolve your issue, review the AI-prepared summary and create a support case.',
+    customerCare: 'CurrencyAI customer care. Type a question or choose Speak your question. Replies are spoken when voice guidance is on. If the assistants cannot resolve your issue, scroll down to review and create a customer care ticket.',
   help: 'How to scan. Hold one note in front of the rear camera, with its long edge horizontal. Keep your fingers away from the printed parts. Use good lighting. Choose hands-free capture and hold steady during the countdown. You can repeat instructions and scan again.',
 } as const;

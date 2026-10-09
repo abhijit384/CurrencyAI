@@ -7,6 +7,7 @@ import { voiceStrings } from '@/accessibility/voiceStrings';
 import { DepthButton, GlassPanel, Screen } from '@/components/ui';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSettings } from '@/contexts/SettingsContext';
+import { VoiceInputButton } from '@/components/VoiceInputButton';
 import { palette, spacing } from '@/theme';
 
 type ChatMessage = { role: 'user' | 'assistant'; content: string };
@@ -63,15 +64,18 @@ export default function CustomerCare() {
         { method: 'POST', body: JSON.stringify({ messages: next }) },
         45_000,
       );
+      const assistantContent = result.resolved
+        ? result.answer
+        : `${result.answer} Scroll down to create a customer care ticket if this does not solve your problem.`;
       setMessages((currentMessages) => [
         ...currentMessages,
-        { role: 'assistant' as const, content: result.answer },
+        { role: 'assistant' as const, content: assistantContent },
       ].slice(-20));
       if (result.resolved) {
-        voice.speak('CUSTOMER_CARE_ANSWER', result.answer, 'INFORMATION', 'STATUS');
+        voice.speak('CUSTOMER_CARE_ANSWER', assistantContent, 'INFORMATION', 'STATUS');
       } else {
         setTicket({ category: result.category, summary: result.ticketSummary });
-        voice.speak('CUSTOMER_CARE_ESCALATION', `${result.answer} Review the AI-prepared support summary to create a case.`, 'INFORMATION', 'STATUS');
+        voice.speak('CUSTOMER_CARE_ESCALATION', assistantContent, 'INFORMATION', 'STATUS');
       }
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'The help assistant is unavailable. Please try again.';
@@ -91,7 +95,7 @@ export default function CustomerCare() {
     setTicketBusy(true);
     setTicketError('');
     try {
-      const result = await apiRequest<{ caseId: string; received: boolean }>('/support/tickets', {
+      const result = await apiRequest<{ caseId: string; received: boolean; customerConfirmationSent?: boolean }>('/support/tickets', {
         method: 'POST',
         body: JSON.stringify({
           name: user?.name ?? contactName,
@@ -102,11 +106,17 @@ export default function CustomerCare() {
       });
       setCaseId(result.caseId);
       setTicket(null);
+      const confirmation = result.customerConfirmationSent === true
+        ? ' A receipt was sent to your email.'
+        : result.customerConfirmationSent === false
+          ? ' A confirmation email could not be sent, but customer care received your case.'
+          : '';
+      const receivedMessage = `Your AI-prepared support case was received. Case ID: ${result.caseId}. Keep it for follow-up.${confirmation}`;
       setMessages((currentMessages) => [
         ...currentMessages,
-        { role: 'assistant' as const, content: `Your AI-prepared support case was received. Case ID: ${result.caseId}. Keep it for follow-up.` },
+        { role: 'assistant' as const, content: receivedMessage },
       ].slice(-20));
-      voice.speak('TICKET_SENT', `Your support ticket was received. Your case ID is ${result.caseId}.`, 'INFORMATION', 'STATUS');
+      voice.speak('TICKET_SENT', receivedMessage, 'INFORMATION', 'STATUS');
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'Your support case could not be created. Try again shortly.';
       setTicketError(message);
@@ -128,7 +138,7 @@ export default function CustomerCare() {
         <View style={styles.heading}>
           <Text style={[styles.eyebrow, { color: current.gold }]}>CURRENCYAI / CUSTOMER CARE</Text>
           <Text accessibilityRole="header" style={[styles.title, { color: current.text }]}>Ask CurrencyAI.</Text>
-          <Text style={[styles.body, { color: current.textMuted }]}>Chat with the CurrencyAI assistants. If they can’t resolve your issue, they’ll prepare a support case for customer care.</Text>
+          <Text style={[styles.body, { color: current.textMuted }]}>Chat with the CurrencyAI assistants. If they can’t resolve your issue, they’ll prepare a support case. CurrencyAI will tell you to scroll down to review and create it.</Text>
         </View>
 
         <GlassPanel style={styles.chatPanel}>
@@ -165,6 +175,7 @@ export default function CustomerCare() {
             editable={!busy}
             style={[fieldStyle, styles.composerInput]}
           />
+          <VoiceInputButton label="Speak your question" onTranscript={(transcript) => { setQuestion(transcript); return 'Voice input added to your question. Review it, then select Send question.'; }} />
           <DepthButton disabled={busy || !question.trim()} accessibilityState={{ disabled: busy || !question.trim(), busy }} onPress={() => void ask(question)}>{busy ? 'Thinking…' : 'Send question'}</DepthButton>
           <Text style={[styles.disclaimer, { color: current.textMuted }]}>Never include passwords, one-time codes, API keys, or payment details. Chat messages are used to answer and aren’t written to server logs.</Text>
           {!!error && <Text accessibilityRole="alert" style={[styles.feedback, { color: current.danger }]}>{error}</Text>}
@@ -172,7 +183,7 @@ export default function CustomerCare() {
 
         {ticket && !caseId && <GlassPanel style={[styles.section, styles.escalation]}>
           <Text style={[styles.eyebrow, { color: current.gold }]}>THE ASSISTANT COULDN’T RESOLVE THIS</Text>
-          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: current.text }]}>AI-prepared support case</Text>
+          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: current.text }]}>Scroll down to create a customer care ticket</Text>
           <Text style={[styles.body, styles.summary, { color: current.text }]}>{ticket.summary}</Text>
           {!user && <>
             <TextInput accessibilityLabel="Your name" autoComplete="name" value={contactName} onChangeText={setContactName} maxLength={80} placeholder="Your name" placeholderTextColor={current.textMuted} style={fieldStyle} />
