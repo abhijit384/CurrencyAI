@@ -32,23 +32,40 @@ export function CurrencyResultCard({
   const label = statusLabel(result.status);
   return (
     <article className={'result-card ' + result.status} aria-label="Scan result">
-      <p className="eyebrow">YOUR SCAN RESULT</p>
-      <div className={'badge ' + result.status}>
-        <Icon
-          name={result.status === 'REAL' ? 'check' : result.status === 'FAKE' ? 'close' : 'shield'}
-        />
-        {label}
+      <div className="result-overview">
+        <div className="result-overview-copy">
+          <p className="eyebrow">YOUR SCAN RESULT</p>
+          <div className={'badge ' + result.status}>
+            <Icon
+              name={result.status === 'REAL' ? 'check' : result.status === 'FAKE' ? 'close' : 'shield'}
+            />
+            {label}
+          </div>
+          <div className="amount">
+            {result.denomination ? '₹' + result.denomination : 'Note unclear'}
+          </div>
+          <p className="denomination-caption">
+            {result.denomination
+              ? result.denomination + ' Rupees · Denomination'
+              : result.status === 'INVALID'
+                ? 'Unsupported currency'
+                : 'Denomination unresolved'}
+          </p>
+        </div>
+        <div className="analysis-result-art" aria-hidden="true">
+          <div className="analysis-result-orbit analysis-result-orbit-one" />
+          <div className="analysis-result-orbit analysis-result-orbit-two" />
+          <div className="analysis-result-note">
+            <span>CURRENCYAI · INR</span>
+            <strong>₹</strong>
+            <i />
+            <small>VISIBLE REVIEW</small>
+          </div>
+          <span className="analysis-result-sweep" />
+          <span className="analysis-result-spark analysis-result-spark-one" />
+          <span className="analysis-result-spark analysis-result-spark-two" />
+        </div>
       </div>
-      <div className="amount">
-        {result.denomination ? '₹' + result.denomination : 'Note unclear'}
-      </div>
-      <p className="denomination-caption">
-        {result.denomination
-          ? result.denomination + ' Rupees · Denomination'
-          : result.status === 'INVALID'
-            ? 'Unsupported currency'
-            : 'Denomination unresolved'}
-      </p>
       {result.status === 'SPECIMEN' && <h2>Not Valid Currency</h2>}
       <h2>
         {result.status === 'REAL' ? 'Why Real' : result.status === 'FAKE' ? 'Why Fake' : 'Why'}

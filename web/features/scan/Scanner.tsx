@@ -13,6 +13,7 @@ import { ErrorState } from '@/components/States';
 import { useWebVoice } from '@/components/WebVoiceGuidanceProvider';
 import { CameraCapture } from './CameraCapture';
 import { ResultView } from './ResultView';
+import { AnalysisVisualization } from './AnalysisVisualization';
 export function Scanner() { return <Protected><Suspense fallback={<p role="status">Loading scanner…</p>}><ScannerContent /></Suspense></Protected>; }
 function ScannerContent() {
   const { user } = useAuth(), router=useRouter(), query=useSearchParams();
@@ -51,5 +52,5 @@ function ScannerContent() {
       {phase!=='idle'&&<><p role="status" aria-live="polite">{phase==='preparing'?'Preparing your image or document…':'Analyzing the note…'}</p><button className="button ghost" onClick={clear}>Cancel scan</button></>}
       {error&&<ErrorState message={error} retry={front?()=>void analyze():undefined}/>}
       <p className="scan-disclosure">Online server analysis. Web does not run Android’s native TFLite or OCR. Your prepared image is sent securely through CurrencyAI to its analysis provider.</p>
-    </section><section className="glass-card scan-guidance"><Icon name="shield"/><h3>Clarity, without overclaiming.</h3><p>Scan or upload only one note. Results open automatically after analysis. History is saved only when you choose Save Result.</p><p className="fine-print">Automated visual assessment — not a guarantee of authenticity.</p></section></div></div>;
+    </section><AnalysisVisualization analyzing={phase === 'analyzing'} /></div></div>;
 }
