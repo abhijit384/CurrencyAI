@@ -36,6 +36,7 @@ export async function request<T>(
   schema: z.ZodType<T>,
   body?: unknown,
   signal?: AbortSignal,
+  method?: 'GET' | 'POST' | 'DELETE',
 ): Promise<T> {
   const base = process.env.NEXT_PUBLIC_API_BASE_URL || '/api/currency';
   const controller = new AbortController();
@@ -45,7 +46,7 @@ export async function request<T>(
   if (signal?.aborted) controller.abort();
   try {
     const response = await fetch(base + '/' + path, {
-      method: body === undefined ? 'GET' : 'POST',
+      method: method ?? (body === undefined ? 'GET' : 'POST'),
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -94,6 +95,8 @@ const challenge = z.object({
   expiresInSeconds: z.number(),
   resendAvailableInSeconds: z.number(),
 });
+const deleted = z.object({ deleted: z.boolean() });
+const supportTicketResult = z.object({ caseId: z.string().min(8), received: z.literal(true) });
 export const api = {
   me: (signal?: AbortSignal) =>
     request('auth/me', z.object({ user: userSchema }), undefined, signal),
@@ -112,12 +115,13 @@ export const api = {
         emailHint: z.string(),
         expiresAt: z.number(),
         resendAt: z.number(),
+        firstLogin: z.boolean().optional(),
       }),
     ),
   verify: (code: string) =>
     request(
       'auth/verify',
-      z.object({ reset: z.boolean().optional(), user: userSchema.optional() }),
+      z.object({ reset: z.boolean().optional(), firstLogin: z.boolean().optional(), user: userSchema.optional() }),
       { code },
     ),
   resend: () => request('auth/otp/resend', challenge, {}),
@@ -128,8 +132,14 @@ export const api = {
     }),
   logout: () => request('auth/logout', z.object({ ok: z.boolean() }), {}),
   oauthExchange: (code: string) =>
-    request('auth/oauth/exchange', z.object({ user: userSchema, firstLogin: z.boolean() }), { code, client: 'web' }),
+    request('auth/oauth/exchange', challenge.extend({ firstLogin: z.boolean().optional() }), { code, client: 'web' }),
   history: (signal?: AbortSignal) => request('history', historySchema, undefined, signal),
+  deleteHistoryItem: (id: string) => request('history/' + encodeURIComponent(id), deleted, undefined, undefined, 'DELETE'),
+  clearHistory: () => request('history', z.object({ deletedCount: z.number() }), undefined, undefined, 'DELETE'),
+  supportTicket: (ticket: { name: string; email: string; category: 'account' | 'scan' | 'accessibility' | 'privacy' | 'technical' | 'other'; message: string }) =>
+    request('support/tickets', supportTicketResult, ticket),
+  requestAccountDeletion: () => request('auth/account/delete/request', challenge, {}),
+  confirmAccountDeletion: (challengeId: string, code: string) => request('auth/account/delete/confirm', z.object({ ok: z.boolean() }), { challengeId, code }),
   saveResult: (scanId: string) => request('history', z.object({ id: z.string() }), { scanId }),
   scan: (
     front: { imageBase64: string; width: number; height: number; mimeType: 'image/jpeg' },

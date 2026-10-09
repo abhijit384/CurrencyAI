@@ -25,6 +25,7 @@ export default function Home() {
     [t('howItWorks'), '/how-it-works', t('recognitionProcess')],
     [t('settings'), '/(tabs)/settings', t('accessibilityAndVoice')],
     [t('profile'), '/(tabs)/profile', t('accountAndPrivacy')],
+    ['Customer care', '/customer-care', 'FAQs and private email support'],
   ] as const;
   return (
     <Screen>

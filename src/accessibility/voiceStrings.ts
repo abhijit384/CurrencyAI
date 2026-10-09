@@ -36,5 +36,6 @@ export const voiceStrings = {
   settings:
     'Settings. Adjust voice guidance, speech speed, haptics, motion preferences and capture mode.',
   profile: 'Profile. Account information is available here. Choose Log out to sign out.',
+  customerCare: 'CurrencyAI customer care. Search the frequently asked questions first. If you still need help, create a support ticket.',
   help: 'How to scan. Hold one note in front of the rear camera, with its long edge horizontal. Keep your fingers away from the printed parts. Use good lighting. Choose hands-free capture and hold steady during the countdown. You can repeat instructions and scan again.',
 } as const;

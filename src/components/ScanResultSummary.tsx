@@ -175,15 +175,18 @@ export function ScanResultSummary({
                     >
                       {real ? '✓' : '✗'}
                     </Text>
-                    <Text
-                      style={[
-                        styles.reasonText,
-                        { color: current.text },
-                        largeText && styles.largeBody,
-                      ]}
-                    >
-                      {reason}
-                    </Text>
+                    <View style={styles.reasonCopy}>
+                      <Text
+                        selectable
+                        style={[
+                          styles.reasonText,
+                          { color: current.text },
+                          largeText && styles.largeBody,
+                        ]}
+                      >
+                        {reason}
+                      </Text>
+                    </View>
                   </View>
                 ))
               ) : (
@@ -272,14 +275,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: spacing.sm,
+    overflow: 'visible',
   },
+  reasonCopy: { flex: 1, minWidth: 0, alignSelf: 'stretch', overflow: 'visible' },
   reasonIcon: { minWidth: 19, flexShrink: 0, fontSize: 19, fontWeight: '800', lineHeight: 24 },
   reasonText: {
-    flexGrow: 1,
+    width: '100%',
     flexShrink: 1,
-    minWidth: 0,
     fontSize: 16,
     lineHeight: 24,
+    includeFontPadding: false,
   },
   body: {
     alignSelf: 'stretch',

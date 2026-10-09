@@ -14,10 +14,12 @@ import {
 import { passwordResetService } from '../services/passwordResetService.js';
 import { authRateLimit } from '../middleware/authRateLimit.js';
 import { oauthService } from '../services/oauthService.js';
+import { accountDeletionService } from '../services/accountDeletionService.js';
 import type { OAuthProvider } from '../repositories/oauthRepository.js';
 export const authRoutes = Router();
 authRoutes.use(authRateLimit(120));
 authRoutes.post(['/signup', '/login', '/otp/resend', '/password/forgot'], authRateLimit(60));
+authRoutes.post(['/account/delete/request', '/account/delete/confirm'], authRateLimit(10));
 
 const providerFromPath = (value: string): OAuthProvider | null =>
   value === 'google' || value === 'microsoft' ? value : null;
@@ -135,6 +137,16 @@ authRoutes.post('/profile', requireAuth, async (req, res, next) => {
   } catch (error) {
     next(error);
   }
+});
+authRoutes.post('/account/delete/request', requireAuth, async (req, res, next) => {
+  try { res.json(await accountDeletionService.request(req.userId!)); }
+  catch (error) { next(error); }
+});
+authRoutes.post('/account/delete/confirm', requireAuth, async (req, res, next) => {
+  try {
+    const body = verifyOtpSchema.parse(req.body);
+    res.json(await accountDeletionService.confirm(req.userId!, body.challengeId, body.code));
+  } catch (error) { next(error); }
 });
 authRoutes.post('/login/verify-otp', async (req, res, next) => {
   try {

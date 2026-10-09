@@ -9,7 +9,7 @@ import { statusLabel } from '@/lib/contracts';
 import { Loading, ErrorState, EmptyState } from '@/components/States';
 import { Icon } from '@/components/Icon';
 import { greeting } from '@/lib/greeting';
-function HistoryItem({ item }: { item: History['history'][number] }) {
+function HistoryItem({ item, onDelete }: { item: History['history'][number]; onDelete?: () => void }) {
   return (
     <article className="history-item">
       <div>
@@ -23,6 +23,7 @@ function HistoryItem({ item }: { item: History['history'][number] }) {
       </div>
       <span className={'badge ' + item.status}>{statusLabel(item.status)}</span>
       {item.reasons.length > 0 && <p>{item.reasons[0]}</p>}
+      {onDelete && <button type="button" className="button ghost small history-delete" onClick={onDelete}>Delete scan</button>}
     </article>
   );
 }
@@ -52,6 +53,14 @@ function useHistory() {
     retry: () => {
       setError('');
       setRevision((v) => v + 1);
+    },
+    deleteItem: async (id: string) => {
+      await api.deleteHistoryItem(id);
+      setRevision((value) => value + 1);
+    },
+    deleteAll: async () => {
+      await api.clearHistory();
+      setRevision((value) => value + 1);
     },
   };
 }
@@ -162,7 +171,7 @@ export function HistoryPage() {
   );
 }
 function HistoryContent() {
-  const { data, error, retry } = useHistory();
+  const { data, error, retry, deleteItem, deleteAll } = useHistory();
   const [status, setStatus] = useState('all');
   const [denomination, setDenomination] = useState('all');
   const items =
@@ -179,9 +188,13 @@ function HistoryContent() {
           <h1>A record of your results.</h1>
           <p>The latest 100 saved scans, from your CurrencyAI account.</p>
         </div>
-        <Link href="/scan" className="button primary">
-          New scan <Icon name="arrow" />
-        </Link>
+        <div className="button-row">
+          {data?.history.length ? <button className="button danger small" type="button" onClick={async () => {
+            if (!window.confirm('Delete all saved scan history? This cannot be undone.')) return;
+            try { await deleteAll(); } catch { retry(); }
+          }}>Clear history</button> : null}
+          <Link href="/scan" className="button primary">New scan <Icon name="arrow" /></Link>
+        </div>
       </div>
       <div className="filters">
         <label htmlFor="status-filter">
@@ -222,7 +235,10 @@ function HistoryContent() {
       ) : items.length ? (
         <div className="history-list">
           {items.map((item) => (
-            <HistoryItem key={item.id} item={item} />
+            <HistoryItem key={item.id} item={item} onDelete={async () => {
+              if (!window.confirm('Delete this saved scan? This cannot be undone.')) return;
+              try { await deleteItem(item.id); } catch { retry(); }
+            }} />
           ))}
         </div>
       ) : (

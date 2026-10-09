@@ -8,8 +8,16 @@ import { runGeminiUsageScope, completeGeminiUsage } from '../services/geminiUsag
 import { securityRequestGate } from '../services/securityRequestGate.js';
 import { rememberWebResult, saveWebResult } from '../services/webResultStore.js';
 import { database } from '../config/database.js';
+import { historyRepository } from '../repositories/historyRepository.js';
 export const webRoutes = Router();
 webRoutes.use(requireAuth);
+webRoutes.delete('/history', async (req, res) => res.json({ deletedCount: await historyRepository.deleteAll(req.userId!) }));
+webRoutes.delete('/history/:id', async (req, res) => {
+  const id = z.string().uuid().safeParse(req.params.id);
+  if (!id.success || !(await historyRepository.delete(req.userId!, id.success ? id.data : '')))
+    return res.status(404).json({ code: 'HISTORY_NOT_FOUND' });
+  return res.json({ deleted: true });
+});
 webRoutes.post('/history', async (req, res, next) => {
   try {
     const { scanId } = z.strictObject({ scanId: z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/) }).parse(req.body);

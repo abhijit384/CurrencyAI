@@ -9,6 +9,7 @@ const challengeSchema = z.object({
   emailHint: z.string(),
   expiresAt: z.number(),
   resendAt: z.number(),
+  firstLogin: z.boolean().optional(),
 });
 const options = {
   httpOnly: true,
@@ -22,12 +23,16 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ path: strin
 export async function POST(req: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
   return handle(req, (await ctx.params).path.join('/'));
 }
+export async function DELETE(req: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
+  return handle(req, (await ctx.params).path.join('/'));
+}
 async function handle(req: NextRequest, path: string) {
   const jar = await cookies();
   const post = req.method === 'POST';
+  const remove = req.method === 'DELETE';
   const respond = (data: unknown, status = 200) =>
     NextResponse.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
-  if (post && req.headers.get('origin') !== req.nextUrl.origin)
+  if ((post || remove) && req.headers.get('origin') !== req.nextUrl.origin)
     return respond({ code: 'FORBIDDEN' }, 403);
   if (Number(req.headers.get('content-length') ?? 0) > 7000000)
     return respond({ code: 'IMAGE_TOO_LARGE' }, 413);
@@ -84,11 +89,12 @@ async function handle(req: NextRequest, path: string) {
           emailHint: c.emailHint,
           expiresAt: c.expiresAt,
           resendAt: c.resendAt,
+          firstLogin: c.firstLogin === true,
         })
       : respond({ code: 'OTP_EXPIRED' }, 400);
   }
   let target = '';
-  if (!post) {
+  if (!post && !remove) {
     target =
       path === 'auth/me'
         ? '/auth/me'
@@ -103,11 +109,16 @@ async function handle(req: NextRequest, path: string) {
       'auth/signup': '/auth/signup',
       'auth/oauth/exchange': '/auth/oauth/exchange',
       'auth/profile': '/auth/profile',
+      'auth/account/delete/request': '/auth/account/delete/request',
+      'auth/account/delete/confirm': '/auth/account/delete/confirm',
       'auth/password/forgot': '/auth/password/forgot',
+      'support/tickets': '/support/tickets',
       scan: '/web/scan',
       history: '/web/history',
     };
     target = map[path] ?? '';
+    if (remove && path === 'history') target = '/web/history';
+    else if (remove && /^history\/[0-9a-f-]{36}$/i.test(path)) target = '/web/' + path;
     if (path === 'auth/verify' || path === 'auth/otp/resend') {
       const c = challenge();
       if (!c) return respond({ code: 'OTP_EXPIRED' }, 400);
@@ -130,7 +141,7 @@ async function handle(req: NextRequest, path: string) {
     }
   }
   if (!target) return respond({ code: 'NOT_FOUND' }, 404);
-  const privateRoute = ['/auth/me', '/auth/profile', '/web/scan', '/web/history'].includes(target);
+  const privateRoute = ['/auth/me', '/auth/profile', '/auth/account/delete/request', '/auth/account/delete/confirm', '/web/scan'].includes(target) || target === '/web/history' || target.startsWith('/web/history/');
   const token = jar.get('currencyai_session')?.value;
   if (privateRoute && !token) return respond({ code: 'UNAUTHORIZED' }, 401);
   const origin = process.env.CURRENCYAI_API_URL || 'http://127.0.0.1:5000';
@@ -172,9 +183,7 @@ async function handle(req: NextRequest, path: string) {
         response.status,
       );
     }
-    if (
-      ['/auth/login', '/auth/signup', '/auth/password/forgot', '/auth/otp/resend'].includes(target)
-    ) {
+    if (['/auth/login', '/auth/signup', '/auth/password/forgot', '/auth/otp/resend', '/auth/oauth/exchange'].includes(target)) {
       const c = z
         .object({
           challengeId: z.string(),
@@ -191,17 +200,19 @@ async function handle(req: NextRequest, path: string) {
             : target === '/auth/signup'
               ? 'signup'
               : 'login';
+      const firstLogin = target === '/auth/oauth/exchange' && value.firstLogin === true;
       jar.set(
         'currencyai_challenge',
         JSON.stringify({
           ...c,
           purpose,
+          ...(firstLogin ? { firstLogin: true } : {}),
           expiresAt: Date.now() + c.expiresInSeconds * 1000,
           resendAt: Date.now() + c.resendAvailableInSeconds * 1000,
         }),
         { ...options, maxAge: c.expiresInSeconds },
       );
-      return respond(c);
+      return respond({ ...c, ...(firstLogin ? { firstLogin: true } : {}) });
     }
     if (target === '/auth/password/verify-otp') {
       if (typeof value.resetToken !== 'string') return respond({ code: 'API_UNAVAILABLE' }, 502);
@@ -212,7 +223,14 @@ async function handle(req: NextRequest, path: string) {
     if (typeof value.token === 'string') {
       jar.set('currencyai_session', value.token, { ...options, maxAge: 7 * 86400 });
       jar.delete('currencyai_challenge');
-      return respond({ user: value.user, ...(target === '/auth/oauth/exchange' ? { firstLogin: value.firstLogin === true } : {}) });
+      const firstLogin = challenge()?.firstLogin === true;
+      return respond({ user: value.user, ...(firstLogin ? { firstLogin: true } : {}) });
+    }
+    if (target === '/auth/account/delete/confirm') {
+      jar.delete('currencyai_session');
+      jar.delete('currencyai_challenge');
+      jar.delete('currencyai_reset');
+      return respond({ ok: true });
     }
     if (target === '/auth/password/reset') jar.delete('currencyai_reset');
     return respond(value);

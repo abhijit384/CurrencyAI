@@ -33,8 +33,11 @@ export default function OAuthCallback() {
     started.current = true;
     if (callbackFailure || !incomingCode) return;
     const controller = new AbortController();
-    void completeOAuth(incomingCode, controller.signal).then((firstLogin) => {
-      if (!controller.signal.aborted) router.replace(firstLogin ? '/auth/accessibility' : '/(tabs)/home');
+    void completeOAuth(incomingCode, controller.signal).then((challenge) => {
+      if (!controller.signal.aborted) router.replace({
+        pathname: '/auth/otp',
+        params: { ...challenge, purpose: 'login', firstLogin: challenge.firstLogin ? '1' : '0' },
+      });
     }).catch(() => {
       if (!controller.signal.aborted) setFailure('Sign-in could not be completed. Start again or use email.');
     });

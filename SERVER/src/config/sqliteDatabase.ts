@@ -37,6 +37,25 @@ db.exec(`CREATE TABLE IF NOT EXISTS otp_challenges (
 );
 CREATE INDEX IF NOT EXISTS otp_challenges_email_purpose ON otp_challenges(email, purpose, created_at);`);
 
+db.exec(`CREATE TABLE IF NOT EXISTS account_deletion_challenges (
+  id TEXT PRIMARY KEY,
+  purpose TEXT NOT NULL CHECK (purpose = 'account_deletion'),
+  email TEXT NOT NULL,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  pending_name TEXT,
+  pending_password_hash TEXT,
+  pending_phone_number TEXT,
+  pending_date_of_birth TEXT,
+  otp_hash TEXT NOT NULL,
+  expires_at INTEGER NOT NULL,
+  resend_available_at INTEGER NOT NULL,
+  attempts_remaining INTEGER NOT NULL,
+  resend_count INTEGER NOT NULL DEFAULT 0,
+  consumed_at INTEGER,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS account_deletion_challenges_user_created ON account_deletion_challenges(user_id, created_at);`);
+
 // Separate reset storage preserves the existing signup/login CHECK constraint and data.
 db.exec(`CREATE TABLE IF NOT EXISTS password_reset_challenges (
   id TEXT PRIMARY KEY, purpose TEXT NOT NULL CHECK (purpose = 'password_reset'), email TEXT NOT NULL,

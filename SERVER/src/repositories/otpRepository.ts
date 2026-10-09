@@ -1,8 +1,13 @@
 import { database } from '../config/database.js';
 
-export type OtpPurpose = 'signup' | 'login' | 'password_reset';
-const tableFor = (purpose: OtpPurpose) =>
-  purpose === 'password_reset' ? 'password_reset_challenges' : 'otp_challenges';
+export type OtpPurpose = 'signup' | 'login' | 'password_reset' | 'account_deletion';
+export const otpTableFor = (purpose: OtpPurpose) =>
+  purpose === 'password_reset'
+    ? 'password_reset_challenges'
+    : purpose === 'account_deletion'
+      ? 'account_deletion_challenges'
+      : 'otp_challenges';
+const tableFor = otpTableFor;
 const tableById = async (id: string) => tableFor((await otpRepository.find(id))?.purpose ?? 'signup');
 export interface OtpChallengeRow {
   id: string;
@@ -46,6 +51,7 @@ export const otpRepository = {
   },
   async find(id: string) {
     return (await database.get('SELECT * FROM otp_challenges WHERE id = ?', id) ??
+      await database.get('SELECT * FROM account_deletion_challenges WHERE id = ?', id) ??
       await database.get('SELECT * FROM password_reset_challenges WHERE id = ?', id)) as unknown as
       OtpChallengeRow | undefined;
   },

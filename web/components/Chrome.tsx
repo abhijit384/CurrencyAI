@@ -38,6 +38,7 @@ export function Navbar() {
         ['History', '/history'],
         ['Profile', '/profile'],
         ['Settings', '/settings'],
+        ['Customer care', '/customer-care'],
       ]
     : [
         ['Scan', '/scan'],
@@ -45,6 +46,7 @@ export function Navbar() {
         ['Technology', '/technology'],
         ['Accessibility', '/accessibility'],
         ['Wearable', '/wearable'],
+        ['Customer care', '/customer-care'],
       ];
   const logout = async () => {
     await api.logout();
@@ -101,6 +103,7 @@ export function Navbar() {
                 </Link>
               ))}
               <Link href={user ? '/profile' : '/login'}>{user ? 'Profile' : 'Log in'}</Link>
+              <Link href="/customer-care">Customer care</Link>
               {!user && <Link href="/signup">Create account</Link>}
             </nav>
           </details>
@@ -122,12 +125,13 @@ export function Footer() {
         </Link>
       </div>
       <div className="footer-bottom">
-        <p>© {new Date().getFullYear()} CurrencyAI · Built for accessible assistance.</p>
+        <p>© {new Date().getFullYear()} CurrencyAI v2 · Built for accessible assistance.</p>
         <nav aria-label="Footer">
           <Link href="/download">Android</Link>
           <Link href="/privacy">Privacy</Link>
           <Link href="/terms">Terms</Link>
           <Link href="/accessibility">Accessibility</Link>
+          <Link href="/customer-care">Customer care</Link>
         </nav>
       </div>
       <p className="fine-print">

@@ -5,6 +5,7 @@ import { errorHandler } from '../middleware/errorHandler.js';
 import { analysisRoutes } from '../routes/analysisRoutes.js';
 import { authRoutes } from '../routes/authRoutes.js';
 import { historyRoutes } from '../routes/historyRoutes.js';
+import { supportRoutes } from '../routes/supportRoutes.js';
 import { geminiService } from '../services/geminiService.js';
 import { env } from '../config/env.js';
 export function createApp() {
@@ -27,7 +28,7 @@ export function createApp() {
       return callback(null, false);
     },
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Scan-Id'],
-    methods: ['GET', 'POST', 'OPTIONS'],
+    methods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
   }));
   app.use(express.json({ limit: '12mb' }));
   app.get('/health', (_req, res) => res.json({ status: 'ok' }));
@@ -44,6 +45,7 @@ export function createApp() {
   );
   app.use('/auth', authRoutes);
   app.use('/history', historyRoutes);
+  app.use('/support', supportRoutes);
   app.use('/web', webRoutes);
   app.use('/analysis', analysisRoutes);
   app.use(errorHandler);

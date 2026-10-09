@@ -3,7 +3,6 @@ import Link from 'next/link';
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { api, ApiError } from '@/services/api';
-import { useAuth } from '@/components/Providers';
 import { Loading } from '@/components/States';
 import { exchangeOAuthCodeOnce } from '@/lib/oauthExchangeGuard';
 
@@ -20,7 +19,6 @@ export default function OAuthCallbackPage() {
 function OAuthCallbackContent() {
   const params = useSearchParams();
   const router = useRouter();
-  const { refresh } = useAuth();
   const [message, setMessage] = useState('Finishing your secure sign-in…');
   const [error, setError] = useState('');
   const [callback] = useState(() => ({ code: params.get('code'), errorCode: params.get('error') }));
@@ -35,17 +33,16 @@ function OAuthCallbackContent() {
     window.history.replaceState({}, '', '/auth/oauth/callback');
     if (callbackError || !code) return;
     let active = true;
-    void exchangeOAuthCodeOnce(code, () => api.oauthExchange(code)).then(async (result) => {
+    void exchangeOAuthCodeOnce(code, () => api.oauthExchange(code)).then((result) => {
       if (!active) return;
-      await refresh();
-      router.replace(result.firstLogin ? '/settings/accessibility?welcome=1' : '/dashboard');
+      router.replace(result.firstLogin ? '/verify?welcome=1' : '/verify');
     }).catch((cause: unknown) => {
       if (!active) return;
       setMessage('');
       setError(cause instanceof ApiError ? cause.message : 'Sign-in could not be completed. Try again or continue with email.');
     });
     return () => { active = false; };
-  }, [callbackError, code, refresh, router]);
+  }, [callbackError, code, router]);
   const visibleError = error || callbackError;
   return <main className="oauth-callback page-width" aria-live="polite">
     <section className="form-card">

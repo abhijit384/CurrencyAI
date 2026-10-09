@@ -30,6 +30,7 @@ export default function VerifyCodeScreen({ reset = false }: { reset?: boolean })
     challengeId?: string;
     emailHint?: string;
     purpose?: string;
+    firstLogin?: string;
     resendAvailableInSeconds?: string;
   }>();
   const voice = useScreenVoice(
@@ -82,7 +83,9 @@ export default function VerifyCodeScreen({ reset = false }: { reset?: boolean })
           ? '/auth/reset-password'
           : params.purpose === 'signup'
             ? '/auth/accessibility'
-            : '/(tabs)/home',
+            : params.firstLogin === '1'
+              ? '/auth/accessibility'
+              : '/(tabs)/home',
       );
     }, 'Unable to verify the code. Please try again.');
   };

@@ -59,6 +59,9 @@ export const userRepository = {
     );
     return await this.findById(id);
   },
+  async deleteById(id: string) {
+    return await database.run('DELETE FROM users WHERE id = ?', id);
+  },
   async completeMissingProfile(id: string, phoneNumber?: string, dateOfBirth?: string) {
     await database.run(
       'UPDATE users SET phone_number = COALESCE(phone_number, ?), date_of_birth = COALESCE(date_of_birth, ?) WHERE id = ?',

@@ -1,5 +1,6 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import { api } from '@/services/api';
 import type { User } from '@/lib/contracts';
 import { usePreferences } from '@/hooks/usePreferences';
@@ -47,7 +48,35 @@ export function Providers({ children }: { children: React.ReactNode }) {
   }, []);
   return (
     <Context value={{ user, loading, refresh }}>
-      <WebVoiceGuidanceProvider user={user} authReady={!loading}>{children}</WebVoiceGuidanceProvider>
+      <WebVoiceGuidanceProvider user={user} authReady={!loading}>
+        <ProfileCompletionGate>{children}</ProfileCompletionGate>
+      </WebVoiceGuidanceProvider>
     </Context>
   );
+}
+
+function ProfileCompletionGate({ children }: { children: React.ReactNode }) {
+  const { user, loading } = useAuth();
+  const router = useRouter();
+  const pathname = usePathname();
+  const missing = [
+    ...(!user?.phoneNumber ? ['phoneNumber'] : []),
+    ...(!user?.dateOfBirth ? ['dateOfBirth'] : []),
+  ];
+  useEffect(() => {
+    if (loading || !user) return;
+    if (missing.length && pathname !== '/complete-profile') {
+      const destinations = new Set(['/dashboard', '/scan', '/history', '/profile', '/settings/accessibility']);
+      const returnTo = destinations.has(pathname) ? pathname : '/dashboard';
+      const query = new URLSearchParams({ fields: missing.join(','), returnTo });
+      router.replace('/complete-profile?' + query.toString());
+    } else if (!missing.length && pathname === '/complete-profile') {
+      router.replace('/dashboard');
+    }
+  }, [loading, user, pathname, router, missing.length, missing.join(',')]);
+  if (loading && pathname === '/complete-profile')
+    return <div className="content-page page-width" aria-live="polite">Loading your secure profile…</div>;
+  if (user && missing.length && pathname !== '/complete-profile')
+    return <div className="content-page page-width" aria-live="polite">Your profile needs one more step before CurrencyAI opens…</div>;
+  return children;
 }

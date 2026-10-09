@@ -3,7 +3,7 @@ import { env } from '../config/env.js';
 import { database } from '../config/database.js';
 import { userRepository, type UserRow } from '../repositories/userRepository.js';
 import { oauthRepository, OAUTH_GRANT_TTL_MS, hashOAuthValue, type OAuthClient, type OAuthProvider } from '../repositories/oauthRepository.js';
-import { authService } from './authService.js';
+import { otpService } from './otpService.js';
 import { normalizeEmail, validEmail } from '../config/publicAuthPolicy.js';
 
 const GOOGLE_REDIRECT = 'https://currencyai-5lac.onrender.com/auth/oauth/google/callback';
@@ -141,7 +141,7 @@ export const oauthService = {
     let provider: OAuthProvider | 'unknown' = 'unknown';
     let grantAgeMs: number | null = null;
     try {
-      const session = await database.transaction(async () => {
+      const grantSession = await database.transaction(async () => {
         const result = await oauthRepository.consumeGrantDetailed(code, client);
         outcome = result.status;
         if (result.status !== 'success') {
@@ -156,18 +156,28 @@ export const oauthService = {
         const user = await userRepository.findById(result.grant.user_id);
         if (!user) fail('OAUTH_EXCHANGE_INVALID');
         const issued = {
-          user: authService.publicUser(user),
-          token: authService.issueToken(user),
+          user,
           firstLogin: Boolean(result.grant.first_login),
         };
         outcome = 'success';
         return issued;
       });
-      if (!session) {
+      if (!grantSession) {
         fail('OAUTH_EXCHANGE_INVALID');
       }
-      console.info('[CurrencyAI OAuth] exchange', { provider, client, grantAgeMs, exchangeAttempt: attempt, outcome: 'success' });
-      return session;
+      let challenge;
+      try {
+        challenge = await otpService.create({
+          purpose: 'login',
+          email: grantSession.user.email,
+          userId: grantSession.user.id,
+        });
+      } catch (error) {
+        outcome = 'second_factor_delivery_failure';
+        throw error;
+      }
+      console.info('[CurrencyAI OAuth] exchange', { provider, client, grantAgeMs, exchangeAttempt: attempt, outcome: 'second_factor_challenge' });
+      return { ...challenge, firstLogin: grantSession.firstLogin };
     } catch (error) {
       if ((error as { code?: string }).code === 'OAUTH_EXCHANGE_INVALID') {
         if (outcome === 'success') outcome = 'session_failure';
@@ -175,7 +185,7 @@ export const oauthService = {
         throw error;
       }
       // Any session/database failure rolls the grant consumption back with this transaction.
-      console.info('[CurrencyAI OAuth] exchange', { provider, client, grantAgeMs, exchangeAttempt: attempt, outcome: 'internal_failure' });
+      console.info('[CurrencyAI OAuth] exchange', { provider, client, grantAgeMs, exchangeAttempt: attempt, outcome });
       throw error;
     }
   },

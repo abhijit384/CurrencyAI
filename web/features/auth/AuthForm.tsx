@@ -86,12 +86,12 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [matchLabel, setMatchLabel] = useState('');
-  const [profileRequired, setProfileRequired] = useState<('phoneNumber' | 'dateOfBirth')[]>([]);
   const [challenge, setChallenge] = useState<{
     emailHint: string;
     purpose: string;
     expiresAt: number;
     resendAt: number;
+    firstLogin?: boolean;
   } | null>(null);
   const [now, setNow] = useState(0);
   const alert = useRef<HTMLDivElement>(null);
@@ -151,12 +151,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
     setBusy(true);
     try {
       if (mode === 'login') {
-        await api.login(
-          text('email'),
-          text('loginPassword'),
-          profileRequired.includes('phoneNumber') ? text('phoneNumber') : undefined,
-          profileRequired.includes('dateOfBirth') ? text('dateOfBirth') : undefined,
-        );
+        await api.login(text('email'), text('loginPassword'));
         router.push('/verify');
       } else if (mode === 'signup') {
         await api.signup(text('name'), text('email'), text('password'), text('phoneNumber'), text('dateOfBirth'));
@@ -169,7 +164,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
         if (result.reset) router.push('/reset-password');
         else {
           await refresh();
-          router.push('/dashboard');
+          router.push(result.firstLogin ? '/settings/accessibility?welcome=1' : '/dashboard');
         }
       } else {
         const result = await api.reset(text('password'), text('confirmPassword'));
@@ -180,12 +175,10 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
     } catch (error) {
       if (mode === 'login' && error instanceof ApiError && error.code === 'PROFILE_DETAILS_REQUIRED') {
         const details = error.details as { missingFields?: unknown } | undefined;
-        setProfileRequired(
-          Array.isArray(details?.missingFields)
-            ? details.missingFields.filter((field): field is 'phoneNumber' | 'dateOfBirth' => field === 'phoneNumber' || field === 'dateOfBirth')
-            : ['phoneNumber', 'dateOfBirth'],
-        );
-        setError('Add the missing profile detail(s) once to complete your existing account. No phone verification code will be sent.');
+        const missingFields = Array.isArray(details?.missingFields)
+          ? details.missingFields.filter((field): field is 'phoneNumber' | 'dateOfBirth' => field === 'phoneNumber' || field === 'dateOfBirth')
+          : ['phoneNumber', 'dateOfBirth'];
+        router.push('/complete-profile?fields=' + encodeURIComponent(missingFields.join(',')));
         return;
       }
       setError(error instanceof Error ? error.message : 'This action could not be completed.');
@@ -283,7 +276,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
               </div>
             )}
             {mode === 'login' && <PasswordField name="loginPassword" label="Password" />}
-            {['login', 'signup'].includes(mode) && (mode === 'signup' || profileRequired.includes('phoneNumber')) && (
+            {mode === 'signup' && (
               <div className="field">
                 <label htmlFor="phoneNumber">Indian mobile number</label>
                 <input
@@ -300,7 +293,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
                 <small>Unique to your account. We do not send phone verification codes.</small>
               </div>
             )}
-            {['login', 'signup'].includes(mode) && (mode === 'signup' || profileRequired.includes('dateOfBirth')) && (
+            {mode === 'signup' && (
               <div className="field">
                 <label htmlFor="dateOfBirth">Date of birth</label>
                 <input

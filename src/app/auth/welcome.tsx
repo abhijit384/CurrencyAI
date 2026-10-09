@@ -23,6 +23,7 @@ export default function Welcome() {
       <View style={{ gap: 16, marginTop: 8 }}>
         <AuthButton label="Create account" onPress={() => router.push('/auth/signup')} />
         <AuthButton label="Log in" secondary onPress={() => router.push('/auth/login')} />
+        <AuthButton label="Customer care" secondary onPress={() => router.push('/customer-care' as never)} />
       </View>
       <Text style={{ color: a.muted, fontSize: 12, lineHeight: 20, textAlign: 'center' }}>
         Secure email verification · Accessibility-first

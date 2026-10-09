@@ -20,6 +20,15 @@ CREATE TABLE IF NOT EXISTS otp_challenges (
   created_at BIGINT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS otp_challenges_email_purpose ON otp_challenges(email, purpose, created_at);
+CREATE TABLE IF NOT EXISTS account_deletion_challenges (
+  id TEXT PRIMARY KEY, purpose TEXT NOT NULL CHECK (purpose = 'account_deletion'),
+  email TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  pending_name TEXT, pending_password_hash TEXT, pending_phone_number TEXT, pending_date_of_birth TEXT,
+  otp_hash TEXT NOT NULL, expires_at BIGINT NOT NULL, resend_available_at BIGINT NOT NULL,
+  attempts_remaining INTEGER NOT NULL, resend_count INTEGER NOT NULL DEFAULT 0,
+  consumed_at BIGINT, created_at BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS account_deletion_challenges_user_created ON account_deletion_challenges(user_id, created_at);
 CREATE TABLE IF NOT EXISTS password_reset_challenges (
   id TEXT PRIMARY KEY, purpose TEXT NOT NULL CHECK (purpose = 'password_reset'), email TEXT NOT NULL,
   user_id TEXT REFERENCES users(id) ON DELETE CASCADE, pending_name TEXT, pending_password_hash TEXT,

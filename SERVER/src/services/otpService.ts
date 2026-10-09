@@ -3,6 +3,7 @@ import { database, isPostgres } from '../config/database.js';
 import { env } from '../config/env.js';
 import {
   otpRepository,
+  otpTableFor,
   type OtpChallengeRow,
   type OtpPurpose,
 } from '../repositories/otpRepository.js';
@@ -83,7 +84,7 @@ export const otpService = {
   },
   async verify(challengeId: string, purpose: OtpPurpose, code: string) {
     const result = await database.transaction(async () => {
-    const table = purpose === 'password_reset' ? 'password_reset_challenges' : 'otp_challenges';
+    const table = otpTableFor(purpose);
     // Row locking keeps concurrent verifies from consuming the same OTP twice.
     const row = await database.get<OtpChallengeRow>(
       `SELECT * FROM ${table} WHERE id = ?${isPostgres ? ' FOR UPDATE' : ''}`, challengeId);
