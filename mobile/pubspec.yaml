@@ -1,0 +1,48 @@
+name: currencyai_flutter
+description: "CurrencyAI Flutter Mobile Application"
+publish_to: 'none'
+
+version: 3.0.0+15
+environment:
+  sdk: ^3.13.5
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+
+  cupertino_icons: ^1.0.8
+  dio: ^5.7.0
+  flutter_riverpod: ^2.6.1
+  go_router: ^14.6.2
+  flutter_secure_storage: ^9.2.2
+  shared_preferences: ^2.3.3
+  camera: ^0.11.0+2
+  tflite_flutter: ^0.12.1
+  google_mlkit_text_recognition: ^0.14.0
+  flutter_tts: ^4.2.0
+  google_fonts: ^6.2.1
+  flutter_animate: ^4.5.2
+  intl: ^0.20.3
+  image: ^4.3.0
+  path_provider: ^2.1.5
+  app_links: 7.2.2
+  speech_to_text: 7.5.0
+  file_picker: 11.0.3
+  pdfx: 2.11.0
+  url_launcher: 6.3.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/models/currencyai_mobilenetv3_float16.tflite
+    - assets/models/currencyai_model_metadata.json
+    - assets/images/icon.png
+    - assets/images/currencyai-logo-source.jpeg
